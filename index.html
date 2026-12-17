@@ -1861,7 +1861,7 @@
 
                         <img class="wd-30 ht-30 rounded-circle" style="object-fit: cover"
 
-                             src="assets/default-avatar.png Image Apr 20, 2026, 12_37_23 PM.png"     alt="profile">
+                             src="assets/default-avatar.png"     alt="profile">
 
 
 
@@ -1873,7 +1873,7 @@
 
                             <div class="mb-3">
 
-                                <img class="wd-80 ht-80 rounded-circle" style="object-fit: cover" src="assets/default-avatar.png Image Apr 20, 2026, 12_37_23 PM.png" alt="">
+                                <img class="wd-80 ht-80 rounded-circle" style="object-fit: cover" src="assets/default-avatar.png" alt="">
 
                             </div>
 
@@ -2077,7 +2077,7 @@
                             <i data-feather="log-in" style="width: 20px; height: 20px;"></i>
                         </div>
                         <div class="metric-label">Today's Check-in</div>
-                        <div class="metric-value">0</div>
+                        <div class="metric-value" id="dashPresentCount">481</div>
                     </div>
                     <div class="metric-trend up">
                         <i data-feather="trending-up" style="width: 14px; height: 14px;"></i> 12% vs yesterday
@@ -2094,7 +2094,7 @@
                             <i data-feather="file-minus" style="width: 20px; height: 20px;"></i>
                         </div>
                         <div class="metric-label">On Leave Today</div>
-                        <div class="metric-value">0</div>
+                        <div class="metric-value">12</div>
                     </div>
                     <div class="metric-trend down">
                         <i data-feather="trending-down" style="width: 14px; height: 14px;"></i> 5% vs yesterday
@@ -2111,7 +2111,7 @@
                             <i data-feather="clock" style="width: 20px; height: 20px;"></i>
                         </div>
                         <div class="metric-label">Pending Leaves</div>
-                        <div class="metric-value">0</div>
+                        <div class="metric-value">4</div>
                     </div>
                     <div class="metric-trend neutral">
                         — No change
@@ -2128,7 +2128,7 @@
                             <span style="font-weight: bold; font-size: 1.1rem;">₹</span>
                         </div>
                         <div class="metric-label">Payroll This Month</div>
-                        <div class="metric-value">₹0</div>
+                        <div class="metric-value" id="dashPayrollTotal">₹92.5L</div>
                     </div>
                     <div class="metric-trend up">
                         <i data-feather="trending-up" style="width: 14px; height: 14px;"></i> 15% vs last month
@@ -2144,8 +2144,8 @@
                         <div class="metric-icon-wrap" style="background: #faf5ff; color: #9333ea;">
                             <i data-feather="layers" style="width: 20px; height: 20px;"></i>
                         </div>
-                        <div class="metric-label">Active Projects</div>
-                        <div class="metric-value">0</div>
+                        <div class="metric-label">Godown Stock Valuation</div>
+                        <div class="metric-value" id="dashStockVal">₹1.48Cr</div>
                     </div>
                     <div class="metric-trend up">
                         <i data-feather="trending-up" style="width: 14px; height: 14px;"></i> 33% vs last month
@@ -2197,9 +2197,9 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                                                            <tr>
-                                            <td colspan="4" class="text-center text-muted">No projects found.</td>
-                                        </tr>
+                                                                            <tr><td><strong>Grey Sikka Batch #402</strong></td><td>R.K. Synthetics</td><td>20 Dec 2026</td><td><span class="badge bg-success">Folding Done</span></td></tr>
+     <tr><td><strong>Liva Rayon Print #401</strong></td><td>Jay Ambe Mills</td><td>22 Dec 2026</td><td><span class="badge bg-primary">Stenter WIP</span></td></tr>
+     <tr><td><strong>Cambric White #318</strong></td><td>Navrang Looms</td><td>294 Days</td><td><span class="badge bg-warning text-dark">Sec 143 Alert</span></td></tr>
                                                                     </tbody>
                             </table>
                         </div>
@@ -2224,17 +2224,17 @@
                             <div class="leave-box-period">This Month</div>
                         </div>
                         <div class="leave-summary-box used">
-                            <div class="leave-box-value">0</div>
+                            <div class="leave-box-value">12</div>
                             <div class="leave-box-label">Used Leaves</div>
                             <div class="leave-box-period">This Month</div>
                         </div>
                         <div class="leave-summary-box pending">
-                            <div class="leave-box-value">0</div>
+                            <div class="leave-box-value">4</div>
                             <div class="leave-box-label">Pending Requests</div>
                             <div class="leave-box-period">Awaiting Approval</div>
                         </div>
                         <div class="leave-summary-box balance">
-                            <div class="leave-box-value">24</div>
+                            <div class="leave-box-value">12</div>
                             <div class="leave-box-label">Balance Leaves</div>
                             <div class="leave-box-period">Remaining</div>
                         </div>
@@ -2264,7 +2264,7 @@
                             </div>
                                                     <div class="birthday-item">
                                 <div class="birthday-info">
-                                    <img class="birthday-avatar" src="https://algorise-ai.com/assets/images/img.png">
+                                    <img class="birthday-avatar" src="assets/default-avatar.png">
                                     <div>
                                         <div class="birthday-name">BHARAT RAMKRUSHNA RAJPUT</div>
                                         <div class="birthday-date">01 Dec</div>
@@ -2298,10 +2298,19 @@
                         <a href="notice-board.html" class="card-link-clean">View All</a>
                     </div>
                     <div class="announcements-list">
-                                                    <div class="text-center text-muted py-4">
-                                <i data-feather="bell" style="width: 32px; height: 32px; color: #cbd5e1; margin-bottom: 8px;"></i>
-                                <div style="font-size: 0.875rem;">No recent announcements</div>
-                            </div>
+        <div class="p-2 mb-2 rounded bg-light border-start border-4 border-primary">
+            <div class="fw-bold small text-dark">Gujarat PT Exemption (&le; ₹12,000) Live</div>
+            <div class="text-muted" style="font-size:0.78rem;">GHN-35-PFT-2022 applied in Payroll &amp; ECR 2.0 exports.</div>
+        </div>
+        <div class="p-2 mb-2 rounded bg-light border-start border-4 border-warning">
+            <div class="fw-bold small text-dark">Low Stock: Reactive Blue Dye (140 Kg)</div>
+            <div class="text-muted" style="font-size:0.78rem;">Below 200 Kg safety threshold. <a href="stock-inward.html">Add GRN &rarr;</a></div>
+        </div>
+        <div class="p-2 rounded bg-light border-start border-4 border-success">
+            <div class="fw-bold small text-dark">Gate 1 CCTV AI &amp; ZKTeco ADMS Active</div>
+            <div class="text-muted" style="font-size:0.78rem;">Live snapshot muster synced across Kiosk &amp; Mobile PWA.</div>
+        </div>
+     </div>
                                             </div>
                 </div>
             </div>
@@ -5514,6 +5523,27 @@ function hmAiAssistant() {
 </script>
 
 
+<script src="assets/vendor/attendance-core.js"></script>
+<script src="assets/vendor/stock-core.js"></script>
+<script src="assets/vendor/payroll-core.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  function syncDashboardLiveKPIs() {
+    if (typeof AlgoriseAttendance !== 'undefined') {
+      const s = AlgoriseAttendance.getStats();
+      const el = document.getElementById('dashPresentCount');
+      if (el) el.textContent = s.presentToday;
+    }
+    if (typeof AlgoriseStock !== 'undefined') {
+      const st = AlgoriseStock.getSummary();
+      const el = document.getElementById('dashStockVal');
+      if (el) el.textContent = '₹' + (st.totalValuation / 10000000).toFixed(2) + 'Cr';
+    }
+  }
+  syncDashboardLiveKPIs();
+  window.addEventListener('algorise:punch', syncDashboardLiveKPIs);
+});
+</script>
 </body>
 
 

@@ -1492,7 +1492,7 @@
 
                         <img class="wd-30 ht-30 rounded-circle" style="object-fit: cover"
 
-                             src="assets/default-avatar.png Image Apr 20, 2026, 12_37_23 PM.png"     alt="profile">
+                             src="assets/default-avatar.png"     alt="profile">
 
 
 
@@ -1504,7 +1504,7 @@
 
                             <div class="mb-3">
 
-                                <img class="wd-80 ht-80 rounded-circle" style="object-fit: cover" src="assets/default-avatar.png Image Apr 20, 2026, 12_37_23 PM.png" alt="">
+                                <img class="wd-80 ht-80 rounded-circle" style="object-fit: cover" src="assets/default-avatar.png" alt="">
 
                             </div>
 
@@ -2092,128 +2092,42 @@
 
         <div class="card">
 
-            <div class="card-header d-flex justify-content-between align-items-center">
-
-                <h6 class="card-title mb-0">Generated Salary Lists</h6>
-
-                                <div>
-
-                    <span class="badge bg-primary me-2">
-
-                        Format: Standard Summary
-
-                    </span>
-
-                    <button class="btn btn-xs btn-success me-2" onclick="exportPayrollExcel()" title="Export Generated Salary List to Excel">
-
-                        <i class="link-icon" data-feather="download" style="width: 14px;"></i> Export to Excel (.xlsx)
-
-                    </button>
-
-                    <a href="companies.html" class="btn btn-xs btn-outline-secondary" title="Change Report Format in Company Settings">
-
-                        <i class="link-icon" data-feather="settings" style="width: 14px;"></i> Change Format
-
-                    </a>
-
-                </div>
-
-            </div>
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h6 class="card-title mb-0">Generated Salary Lists &bull; Gujarat Manufacturing Rules 2026</h6>
+            <small class="text-muted">EPF 12% (Age 58+ EPS cutoff) &bull; ESIC 0.75% (&le;₹176/day exempt) &bull; Gujarat PT (&le;₹12k ₹0, &gt;₹12k ₹200) &bull; LWF ₹6</small>
+        </div>
+        <div class="d-flex flex-wrap gap-1">
+            <button class="btn btn-xs btn-primary" data-bs-toggle="modal" data-bs-target="#addPayrollModal"><i class="link-icon" data-feather="user-plus" style="width:13px;"></i> + Add / Compute Staff</button>
+            <button class="btn btn-xs btn-success" onclick="downloadEpfoEcr()"><i class="link-icon" data-feather="file-text" style="width:13px;"></i> EPFO ECR 2.0 (.txt)</button>
+            <button class="btn btn-xs btn-info text-white" onclick="downloadEsicCsv()"><i class="link-icon" data-feather="shield" style="width:13px;"></i> ESIC Bulk (.csv)</button>
+            <button class="btn btn-xs btn-outline-success" onclick="exportPayrollExcel()"><i class="link-icon" data-feather="download" style="width:13px;"></i> HDFC CMS (.csv)</button>
+            <button class="btn btn-xs btn-outline-dark" onclick="downloadTallyXml()"><i class="link-icon" data-feather="code" style="width:13px;"></i> Tally XML</button>
+            <button class="btn btn-xs btn-outline-secondary" onclick="openStatutoryRegisterModal()"><i class="link-icon" data-feather="book-open" style="width:13px;"></i> Form 28 &amp; PT 5</button>
+        </div>
+    </div>
 
             <div class="card-body">
 
                 <div class="table-responsive">
 
-                    <table id="dataTableExample" class="table table-bordered align-middle">
-
-                        <thead>
-
-                                                    <tr>
-
-                                <th>#</th>
-
-                                <th>Employee name</th>
-
-                                <th class="text-center">Net Salary</th>
-
-                                <th class="text-center">Duration</th>
-
-                                <th class="text-center">Paid On</th>
-
-                                <th class="text-center">Paid By</th>
-
-                                <th class="text-center">Status</th>
-
-                                <th class="text-center">Action</th>
-
-                            </tr>
-
-                                                </thead>
-
-                        <tbody>
-<tr>
-      <td>1</td>
-      <td><strong>DHEERAJ KUMAR SINGH</strong><br><small class="text-muted">RO Plant Head</small></td>
-      <td class="fw-bold text-success">₹ 24,500.00</td>
-      <td>Oct 2026</td>
-      <td>28 Oct 2026</td>
-      <td>Anil Thakker (NEFT)</td>
-      <td><span class="badge bg-success">Paid</span></td>
-      <td><a href="javascript:void(0);" class="btn btn-xs btn-outline-primary"><i class="link-icon" data-feather="eye"></i> Slip</a></td>
-    </tr>
-    <tr>
-      <td>2</td>
-      <td><strong>NURZAN KUMARI JMALUDIN</strong><br><small class="text-muted">Maintenance Supervisor</small></td>
-      <td class="fw-bold text-success">₹ 22,000.00</td>
-      <td>Oct 2026</td>
-      <td>28 Oct 2026</td>
-      <td>Anil Thakker (NEFT)</td>
-      <td><span class="badge bg-success">Paid</span></td>
-      <td><a href="javascript:void(0);" class="btn btn-xs btn-outline-primary"><i class="link-icon" data-feather="eye"></i> Slip</a></td>
-    </tr>
-    <tr>
-      <td>3</td>
-      <td><strong>AMAN SANJAY PANDEY</strong><br><small class="text-muted">Spotting Lead</small></td>
-      <td class="fw-bold text-success">₹ 21,500.00</td>
-      <td>Oct 2026</td>
-      <td>28 Oct 2026</td>
-      <td>Anil Thakker (NEFT)</td>
-      <td><span class="badge bg-success">Paid</span></td>
-      <td><a href="javascript:void(0);" class="btn btn-xs btn-outline-primary"><i class="link-icon" data-feather="eye"></i> Slip</a></td>
-    </tr>
-    <tr>
-      <td>4</td>
-      <td><strong>DIWAKAR KUMAR MANTESH RAY</strong><br><small class="text-muted">Folding Dress Helper</small></td>
-      <td class="fw-bold text-success">₹ 15,800.00</td>
-      <td>Oct 2026</td>
-      <td>28 Oct 2026</td>
-      <td>Anil Thakker (Bank Transfer)</td>
-      <td><span class="badge bg-success">Paid</span></td>
-      <td><a href="javascript:void(0);" class="btn btn-xs btn-outline-primary"><i class="link-icon" data-feather="eye"></i> Slip</a></td>
-    </tr>
-    <tr>
-      <td>5</td>
-      <td><strong>SUMAN KUMAR UMESH MEHTO</strong><br><small class="text-muted">Folding Dress Helper</small></td>
-      <td class="fw-bold text-success">₹ 15,800.00</td>
-      <td>Oct 2026</td>
-      <td>28 Oct 2026</td>
-      <td>Anil Thakker (Bank Transfer)</td>
-      <td><span class="badge bg-success">Paid</span></td>
-      <td><a href="javascript:void(0);" class="btn btn-xs btn-outline-primary"><i class="link-icon" data-feather="eye"></i> Slip</a></td>
-    </tr>
-    <tr>
-      <td>6</td>
-      <td><strong>RAMAKANT SINGH NARVADA SINGH</strong><br><small class="text-muted">Dyeing Dept Line-1</small></td>
-      <td class="fw-bold text-success">₹ 18,200.00</td>
-      <td>Oct 2026</td>
-      <td>28 Oct 2026</td>
-      <td>Anil Thakker (Bank Transfer)</td>
-      <td><span class="badge bg-success">Paid</span></td>
-      <td><a href="javascript:void(0);" class="btn btn-xs btn-outline-primary"><i class="link-icon" data-feather="eye"></i> Slip</a></td>
-    </tr>
-</tbody>
-
-                    </table>
+                    <table id="dataTableExample" class="table table-bordered table-hover align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>#</th>
+                <th>Employee &amp; UAN</th>
+                <th class="text-center">Days / OT (2x)</th>
+                <th class="text-end">Gross (₹)</th>
+                <th class="text-end">EPF / ESIC</th>
+                <th class="text-end">PT + LWF</th>
+                <th class="text-end">Kharchi Adv</th>
+                <th class="text-end">Net Salary</th>
+                <th class="text-center">Status</th>
+                <th class="text-center">Action</th>
+            </tr>
+        </thead>
+        <tbody id="payrollDynamicTbody"></tbody>
+    </table>
 
                 </div>
 
@@ -4186,46 +4100,231 @@ function hmAiAssistant() {
                 <h5 class="modal-title font-mono text-white"><i class="link-icon me-1" data-feather="file-text"></i> Employee Payslip &bull; Form XIX (Muster Roll)</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body p-4" id="payslipModalBody">
-                <!-- Injected via AlgorisePayroll.generatePayslipHtml -->
-            </div>
+            <div class="modal-body p-4" id="payslipModalBody"></div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-primary" onclick="printPayslip()">
-                    <i class="link-icon" data-feather="printer"></i> Print Official Payslip
-                </button>
+                <button type="button" class="btn btn-primary" onclick="printPayslip()"><i class="link-icon" data-feather="printer"></i> Print Official Payslip</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Add / Compute Operator Payroll -->
+<div class="modal fade" id="addPayrollModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title text-white">Compute Operator Payroll (2x OT &amp; Piece-Rate)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form onsubmit="handleAddWorkerPayroll(event)">
+                <div class="modal-body">
+                    <div class="row g-2 mb-2">
+                        <div class="col-4"><label class="form-label small fw-bold">Emp Code</label><input id="pwCode" class="form-control form-control-sm" value="EMP-029" required></div>
+                        <div class="col-8"><label class="form-label small fw-bold">Worker Name</label><input id="pwName" class="form-control form-control-sm" value="RAJESH PATEL" required></div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6"><label class="form-label small fw-bold">Department</label><input id="pwDept" class="form-control form-control-sm" value="FOLDING" required></div>
+                        <div class="col-6"><label class="form-label small fw-bold">Age (58+ = EPS 0)</label><input id="pwAge" type="number" class="form-control form-control-sm" value="34" required></div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4"><label class="form-label small fw-bold">Monthly Basic (₹)</label><input id="pwBasic" type="number" class="form-control form-control-sm" value="10500" required></div>
+                        <div class="col-4"><label class="form-label small fw-bold">Present / 26</label><input id="pwDays" type="number" class="form-control form-control-sm" value="25" max="26" min="0" required></div>
+                        <div class="col-4"><label class="form-label small fw-bold">OT Hours (2x)</label><input id="pwOt" type="number" class="form-control form-control-sm" value="12" min="0" required></div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6"><label class="form-label small fw-bold">Folding Takas (₹3/taka)</label><input id="pwTakas" type="number" class="form-control form-control-sm" value="350" min="0"></div>
+                        <div class="col-6"><label class="form-label small fw-bold">Saturday Kharchi Adv (₹)</label><input id="pwAdv" type="number" class="form-control form-control-sm" value="1000" min="0"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Compute &amp; Add to Payroll</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Statutory Register (Form 28 & Gujarat PT Form 5) -->
+<div class="modal fade" id="statutoryRegisterModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title text-white">Gujarat Factories Form 28 Muster &amp; PT Form 5 Summary</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4" id="statutoryRegisterBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="window.print()">Print Statutory Register</button>
             </div>
         </div>
     </div>
 </div>
 
 <script>
+function triggerFileDownload(filename, content, mime) {
+    const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+}
+
+function renderPayrollTable() {
+    if (typeof AlgorisePayroll === 'undefined') return;
+    const records = AlgorisePayroll.getRecords();
+    const tbody = document.getElementById('payrollDynamicTbody');
+    if (!tbody) return;
+
+    tbody.innerHTML = records.map((r, idx) => `
+        <tr>
+            <td>${idx + 1}</td>
+            <td>
+                <strong>${r.name}</strong><br>
+                <small class="text-muted font-monospace">${r.empCode} &bull; ${r.dept} &bull; UAN: ${r.uan || 'Verified'}</small>
+            </td>
+            <td class="text-center font-monospace small">${r.presentDays}/${r.workingDays}d<br><span class="text-primary">${r.otHours}h OT</span></td>
+            <td class="text-end font-mono">₹ ${r.gross.toLocaleString('en-IN')}</td>
+            <td class="text-end font-mono small">PF ₹${r.epf}<br>ESIC ₹${r.esic}</td>
+            <td class="text-end font-mono small">PT ₹${r.pt}<br>LWF ₹${r.lwf || 0}</td>
+            <td class="text-end font-mono text-danger">₹ ${r.advance}</td>
+            <td class="text-end fw-bold text-success font-mono">₹ ${r.net.toLocaleString('en-IN')}</td>
+            <td class="text-center"><span class="badge bg-success">${r.status}</span></td>
+            <td class="text-center">
+                <button type="button" class="btn btn-xs btn-outline-primary" onclick="viewPayslipModal('${r.id}')">
+                    <i class="link-icon" data-feather="eye" style="width:12px;"></i> Slip
+                </button>
+            </td>
+        </tr>
+    `).join('');
+    if (window.feather) feather.replace();
+}
+
+function handleAddWorkerPayroll(e) {
+    e.preventDefault();
+    const rec = AlgorisePayroll.addOrUpdateRecord({
+        empCode: document.getElementById('pwCode').value.trim(),
+        name: document.getElementById('pwName').value.trim().toUpperCase(),
+        dept: document.getElementById('pwDept').value.trim().toUpperCase(),
+        age: Number(document.getElementById('pwAge').value),
+        baseBasic: Number(document.getElementById('pwBasic').value),
+        presentDays: Number(document.getElementById('pwDays').value),
+        otHours: Number(document.getElementById('pwOt').value),
+        takas: Number(document.getElementById('pwTakas').value || 0),
+        ratePerTaka: 3.0,
+        advance: Number(document.getElementById('pwAdv').value || 0),
+        monthNumber: 12,
+        month: 'December 2026'
+    });
+    bootstrap.Modal.getInstance(document.getElementById('addPayrollModal')).hide();
+    renderPayrollTable();
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({ icon: 'success', title: 'Salary Computed!', text: `${rec.name}: Net ₹${rec.net.toLocaleString('en-IN')} (PT ₹${rec.pt}, LWF ₹${rec.lwf})`, timer: 2500 });
+    }
+}
+
+function downloadEpfoEcr() {
+    const txt = AlgorisePayroll.generateEpfoEcrTxt();
+    triggerFileDownload('EPFO_ECR2_JMFU2_DEC2026.txt', txt, 'text/plain;charset=utf-8;');
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'EPFO ECR 2.0 (#~#) .txt downloaded!', showConfirmButton: false, timer: 2000 });
+    }
+}
+
+function downloadEsicCsv() {
+    const csv = AlgorisePayroll.generateEsicCsv();
+    triggerFileDownload('ESIC_MONTHLY_JMFU2_DEC2026.csv', csv, 'text/csv;charset=utf-8;');
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'ESIC 6-Col Bulk CSV downloaded!', showConfirmButton: false, timer: 2000 });
+    }
+}
+
+function exportPayrollExcel() {
+    const csv = AlgorisePayroll.generateBankCmsCsv();
+    triggerFileDownload('HDFC_CMS_NEFT_JMFU2_DEC2026.csv', csv, 'text/csv;charset=utf-8;');
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({ icon: 'success', title: 'HDFC Bank CMS File Downloaded', text: 'CMS NEFT file generated cleanly from live payroll ledger.', timer: 2200 });
+    }
+}
+
+function downloadTallyXml() {
+    const xml = AlgorisePayroll.generateTallyXml();
+    triggerFileDownload('TALLYPRIME_PAYROLL_JMFU2_DEC2026.xml', xml, 'application/xml;charset=utf-8;');
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'TallyPrime XML Voucher downloaded!', showConfirmButton: false, timer: 2000 });
+    }
+}
+
+function openStatutoryRegisterModal() {
+    const list = AlgorisePayroll.getRecords();
+    const exemptPt = list.filter(r => r.gross <= 12000).length;
+    const taxablePt = list.filter(r => r.gross > 12000).length;
+    const totalPt = list.reduce((a, b) => a + b.pt, 0);
+    const totalLwf = list.reduce((a, b) => a + (b.lwf || 0) + (b.erLwf || 0), 0);
+    document.getElementById('statutoryRegisterBody').innerHTML = `
+        <div class="border p-3 rounded mb-3 bg-light">
+            <h6 class="fw-bold mb-2">Gujarat Professional Tax Form 5 Summary (GHN-35-PFT-2022)</h6>
+            <div class="row small">
+                <div class="col-4">Slab &le; ₹12,000 (Exempt ₹0): <strong>${exemptPt} Staff</strong></div>
+                <div class="col-4">Slab &gt; ₹12,000 (₹200/mo): <strong>${taxablePt} Staff</strong></div>
+                <div class="col-4">Total PT Payable (by 15th): <strong class="text-primary">₹ ${totalPt}</strong></div>
+            </div>
+            <div class="small mt-2 text-muted">Half-Yearly Gujarat LWF (Dec Cycle: ₹6 EE + ₹12 ER): <strong>₹ ${totalLwf}</strong></div>
+        </div>
+        <h6 class="fw-bold mb-2">Gujarat Factories Rules Form 28 Muster &amp; Form VI Kharchi Ledger</h6>
+        <table class="table table-sm table-bordered small">
+            <thead><tr><th>Emp Code</th><th>Name</th><th>Present Days</th><th>2x OT Hrs</th><th>Kharchi Adv (Form VI)</th><th>Net Paid</th></tr></thead>
+            <tbody>${list.map(r => `<tr><td>${r.empCode}</td><td>${r.name}</td><td>${r.presentDays}/26</td><td>${r.otHours}h</td><td>₹ ${r.advance}</td><td>₹ ${r.net}</td></tr>`).join('')}</tbody>
+        </table>
+    `;
+    new bootstrap.Modal(document.getElementById('statutoryRegisterModal')).show();
+}
+
 function viewPayslipModal(recordId) {
     if (typeof AlgorisePayroll === 'undefined') return;
     const records = AlgorisePayroll.getRecords();
     const r = records.find(x => x.id === recordId) || records[0];
-    const modalBody = document.getElementById('payslipModalBody');
-    if (modalBody) {
-        modalBody.innerHTML = AlgorisePayroll.generatePayslipHtml(r);
-    }
-    const modal = new bootstrap.Modal(document.getElementById('payslipModal'));
-    modal.show();
+    document.getElementById('payslipModalBody').innerHTML = AlgorisePayroll.generatePayslipHtml(r);
+    new bootstrap.Modal(document.getElementById('payslipModal')).show();
     if (window.feather) feather.replace();
 }
 
 function printPayslip() {
     const content = document.getElementById('payslipModalBody').innerHTML;
     const printWin = window.open('', '_blank');
-    printWin.document.write(`
-        <html>
-            <head>
-                <title>Payslip - Process House HRMS</title>
-                <style>
-                    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; }
-                    @media print { body { padding: 0; } }
-                </style>
-            </head>
-            <body>${content}</body>
+    printWin.document.write(`<html><head><title>Form XIX Payslip</title><style>body{font-family:sans-serif;padding:20px;}</style></head><body>${content}</body></html>`);
+    printWin.document.close();
+    setTimeout(() => { printWin.print(); }, 250);
+}
+
+function generateMonthlyBatch() {
+    const sum = AlgorisePayroll.getSummary();
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            title: 'Monthly Statutory Batch Ready',
+            html: `<div style="text-align:left;font-family:monospace;font-size:13px;background:#f8fafc;padding:12px;border-radius:8px;border:1px solid #cbd5e1;">
+                <div>&bull; Active Sample Ledger Rows: <strong>${sum.count}</strong> (Unit JMFU2 Scale: 493 Staff)</div>
+                <div>&bull; Ledger Gross Total: <strong>₹ ${sum.gross.toLocaleString('en-IN')}</strong></div>
+                <div>&bull; EPF (12%): <strong>₹ ${sum.epf.toLocaleString('en-IN')}</strong> | ESIC: <strong>₹ ${sum.esic.toLocaleString('en-IN')}</strong></div>
+                <div>&bull; Gujarat PT (&gt;12k): <strong>₹ ${sum.pt.toLocaleString('en-IN')}</strong> | LWF: <strong>₹ ${sum.lwf.toLocaleString('en-IN')}</strong></div>
+                <div>&bull; Kharchi Recovered: <strong>₹ ${sum.advance.toLocaleString('en-IN')}</strong></div>
+                <div class="text-success fw-bold mt-2">&bull; Ledger Net Bank Payout: ₹ ${sum.net.toLocaleString('en-IN')}</div>
+            </div>`,
+            icon: 'success'
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', renderPayrollTable);
+</script>
+
+</body>
         </html>
     `);
     printWin.document.close();
