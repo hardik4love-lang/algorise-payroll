@@ -68,10 +68,22 @@
     return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
+  function isLegacyOrExpiredSession(raw) {
+    if (!raw || !raw.authenticated || !raw.user) return true;
+    if (raw.expiresAt && Date.now() > Number(raw.expiresAt)) return true;
+    if (!raw.sessionVer && !raw.syncToken) return true;
+    if (raw.user.role === 'Owner / Super Admin' || raw.user.roleLabel === 'Owner / Super Admin') return true;
+    return false;
+  }
+
   function readSession() {
     try {
       const raw = JSON.parse(localStorage.getItem('algorise_session') || sessionStorage.getItem('algorise_session') || 'null');
-      if (raw && raw.authenticated && raw.user) return raw;
+      if (isLegacyOrExpiredSession(raw)) {
+        if (raw) clearSession();
+        return null;
+      }
+      return raw;
     } catch (e) {}
     return null;
   }
@@ -208,6 +220,7 @@
 
     const sess = {
       authenticated: true,
+      sessionVer: '20261223_sync',
       syncToken: cloudSyncToken,
       user: {
         name: matched.name,
@@ -624,6 +637,13 @@
       payroll: { icon: 'fa-indian-rupee-sign', label: 'Payroll' }
     };
 
+    const curSync = (window.AlgoriseCloudSync && AlgoriseCloudSync.getStatus) ? AlgoriseCloudSync.getStatus() : { state: 'idle', label: 'Syncing...' };
+    const syncStyle = curSync.state === 'synced'
+      ? 'background:#ecfdf5;color:#047857;border-color:#a7f3d0;'
+      : curSync.state === 'offline' || curSync.state === 'error'
+        ? 'background:#fffbeb;color:#b45309;border-color:#fde68a;'
+        : 'background:#f8fafc;color:#475569;border-color:#cbd5e1;';
+
     root.innerHTML = `
       <div class="flex-1 flex flex-col justify-between bg-slate-50 min-h-screen">
         <!-- Header with Visible Logout -->
@@ -636,7 +656,7 @@
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-alg-sync-badge="1" onclick="window.AlgoriseCloudSync && AlgoriseCloudSync.syncNow()" class="px-2 py-1 rounded-lg border text-[10px] font-bold" style="background:#f8fafc;color:#475569;border-color:#cbd5e1;" title="Tap to Sync Now">Syncing...</button>
+            <button type="button" data-alg-sync-badge="1" onclick="if(!window.AlgoriseCloudSync)return; var s=(AlgoriseCloudSync.getStatus&&AlgoriseCloudSync.getStatus().state); if(s==='local'||s==='error'){AlgoriseMobileApp.logout();}else{AlgoriseCloudSync.syncNow();}" class="px-2 py-1 rounded-lg border text-[10px] font-bold" style="${syncStyle}" title="Tap to Sync Now">${esc(curSync.label || 'Syncing...')}</button>
             ${state.deferredInstallPrompt ? `<button type="button" onclick="AlgoriseMobileApp.triggerInstall()" class="px-2 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold">Install</button>` : ''}
             <a href="${pref}${roleKey === 'supervisor' ? 'attendance.html' : 'index.html'}" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-bold">Web</a>
             <button type="button" onclick="AlgoriseMobileApp.logout()" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-extrabold">

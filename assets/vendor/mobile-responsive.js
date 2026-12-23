@@ -95,7 +95,22 @@
   function getSession() {
     const raw = safeReadJson('algorise_session', null) ||
       (() => { try { return JSON.parse(sessionStorage.getItem('algorise_session') || 'null'); } catch(e) { return null; } })();
-    if (!raw || !raw.user) return null;
+    if (!raw || !raw.user || !raw.authenticated) return null;
+    const isStale = (raw.expiresAt && Date.now() > Number(raw.expiresAt))
+      || (!raw.sessionVer && !raw.syncToken)
+      || raw.user.role === 'Owner / Super Admin'
+      || raw.user.roleLabel === 'Owner / Super Admin';
+    if (isStale) {
+      try {
+        localStorage.removeItem('algorise_session');
+        sessionStorage.removeItem('algorise_session');
+      } catch(e) {}
+      const page = (window.location.pathname.split('/').pop() || '').toLowerCase();
+      if (page && page !== 'login.html' && page !== 'mobile.html') {
+        window.location.replace('login.html?redirect=' + encodeURIComponent(page));
+      }
+      return null;
+    }
     if (!raw.user.roleKey) {
       raw.user.roleKey = 'admin';
       raw.user.roleLevel = 1;
