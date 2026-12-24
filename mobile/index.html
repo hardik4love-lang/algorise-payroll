@@ -23,15 +23,33 @@
 
   <script>
     window.ALGORISE_MOBILE_PREFIX = '../';
+    if ('caches' in window) {
+      caches.keys().then(function (keys) {
+        keys.forEach(function (k) {
+          if (k.indexOf('v2.5') !== -1) caches.delete(k);
+        });
+      }).catch(function () {});
+    }
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('../sw.js').catch(function () {});
+      var hadCtrl = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        try {
+          if (hadCtrl && !sessionStorage.getItem('alg_mob_sw_reloaded')) {
+            sessionStorage.setItem('alg_mob_sw_reloaded', '1');
+            window.location.reload();
+          }
+        } catch (e) {}
+      });
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        if (reg && reg.update) reg.update();
+      }).catch(function () {});
     }
   </script>
-  <script src="../assets/vendor/cloud-sync.js?v=2026122401"></script>
-  <script src="../assets/vendor/attendance-core.js?v=2026122401"></script>
+  <script src="../assets/vendor/cloud-sync.js?v=2026122402"></script>
+  <script src="../assets/vendor/attendance-core.js?v=2026122402"></script>
   <script src="../assets/vendor/stock-core.js"></script>
-  <script src="../assets/vendor/payroll-core.js?v=2026122401"></script>
-  <script src="../assets/vendor/aadhaar-ocr.js?v=2026122401"></script>
-  <script src="../assets/vendor/mobile-app.js?v=2026122401"></script>
+  <script src="../assets/vendor/payroll-core.js?v=2026122402"></script>
+  <script src="../assets/vendor/aadhaar-ocr.js?v=2026122402"></script>
+  <script src="../assets/vendor/mobile-app.js?v=2026122402"></script>
 </body>
 </html>
