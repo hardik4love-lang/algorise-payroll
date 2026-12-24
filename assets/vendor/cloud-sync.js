@@ -44,7 +44,17 @@
   let pushTimer = null;
   let syncInFlight = false;
   let pollTimer = null;
+  let lastPushedHash = '';
   let lastStatus = { state: 'idle', label: 'Ready' };
+
+  function fnv1aHash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36) + ':' + str.length;
+  }
 
   function safeReadJson(key, fallback) {
     try {
@@ -330,10 +340,12 @@
       if (data.version === 0) {
         // Server empty — push current local records once to seed cloud workspace
         syncInFlight = false;
+        lastPushedHash = '';
         return await pushNow();
       }
       if (data.changed && data.state) {
         applyRemoteState(data.state);
+        lastPushedHash = '';
       }
       if (data.version) {
         localStorage.setItem(VER_KEY, String(data.version));
@@ -367,6 +379,13 @@
       schedulePush();
       return null;
     }
+    const statePayload = collectLocalState();
+    const stateHash = fnv1aHash(JSON.stringify(statePayload));
+    if (lastPushedHash && stateHash === lastPushedHash) {
+      try { localStorage.removeItem(DIRTY_KEY); } catch (e) {}
+      setStatus('synced', 'Synced • Live');
+      return { skipped: true };
+    }
     syncInFlight = true;
     setStatus('syncing', 'Syncing...');
     try {
@@ -381,7 +400,7 @@
           workspace_id: WORKSPACE_ID,
           client_version: curVer,
           updated_by: getActorName(),
-          state: collectLocalState()
+          state: statePayload
         })
       }, 15000);
       if (!resp.ok) {
@@ -390,6 +409,7 @@
       }
       const data = await resp.json();
       localStorage.removeItem(DIRTY_KEY);
+      lastPushedHash = stateHash;
       if (data.state) applyRemoteState(data.state);
       if (data.version) localStorage.setItem(VER_KEY, String(data.version));
       setStatus('synced', 'Synced • Live');
@@ -443,7 +463,7 @@
     pollTimer = setInterval(() => {
       if (document.visibilityState === 'hidden') return;
       if (getSyncToken()) pullNow(false);
-    }, 5000);
+    }, 15000);
   }
 
   window.AlgoriseCloudSync = {
