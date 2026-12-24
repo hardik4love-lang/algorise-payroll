@@ -749,7 +749,7 @@
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <script src="assets/vendor/cloud-sync.js?v=2026122402"></script>
+    <script src="assets/vendor/cloud-sync.js?v=2026122403"></script>
     <script>
         // 7-Tier Hierarchy Accounts (Developer on top + 6 Client Roles)
         const AUTHORIZED_HASH = '4741a3cecb32cdc3de7b3b543873c608a0a95c6ed1318a6638d7deb9875c4737';
@@ -952,11 +952,15 @@
                     });
                 }
 
-                // Cloud Auth: acquire real HMAC sync_token + support remote-created accounts across devices
+                // Cloud Auth: acquire real HMAC sync_token (fast 2.5s cap if local matched so sleeping server never blocks login)
                 let cloudSyncToken = '';
                 if (window.AlgoriseCloudSync && AlgoriseCloudSync.authenticate) {
                     try {
-                        const cloudAuth = await AlgoriseCloudSync.authenticate(rawId, rawPassword);
+                        const timeoutMs = matched ? 2500 : 8000;
+                        const cloudAuth = await Promise.race([
+                            AlgoriseCloudSync.authenticate(rawId, rawPassword, timeoutMs),
+                            new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs))
+                        ]);
                         if (cloudAuth && cloudAuth.authenticated) {
                             cloudSyncToken = cloudAuth.sync_token || '';
                             if (!matched && cloudAuth.user) {
@@ -964,7 +968,7 @@
                             }
                         }
                     } catch (authErr) {
-                        if (authErr && authErr.status === 401) {
+                        if (!matched && authErr && authErr.status === 401) {
                             matched = null;
                         }
                     }
@@ -973,7 +977,7 @@
                 if (matched) {
                     const sessionData = {
                         authenticated: true,
-                        sessionVer: '20261223_sync',
+                        sessionVer: '20261224_sync',
                         syncToken: cloudSyncToken,
                         user: {
                             name: matched.name,
@@ -996,7 +1000,12 @@
                     localStorage.setItem('algorise_session', JSON.stringify(sessionData));
                     sessionStorage.setItem('algorise_session', JSON.stringify(sessionData));
                     if (cloudSyncToken && window.AlgoriseCloudSync && AlgoriseCloudSync.pullNow) {
-                        try { await AlgoriseCloudSync.pullNow(true); } catch (syncErr) {}
+                        try {
+                            await Promise.race([
+                                AlgoriseCloudSync.pullNow(true),
+                                new Promise((resolve) => setTimeout(resolve, 2500))
+                            ]);
+                        } catch (syncErr) {}
                     }
 
                     btnText.innerHTML = '<i class="fa-solid fa-check me-2"></i> Access Granted!';

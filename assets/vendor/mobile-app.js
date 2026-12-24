@@ -209,84 +209,102 @@
       showToast('Enter both User ID and Password.', 'danger');
       return;
     }
-    const normalizedId = rawId.toLowerCase();
-    let pwdHash = '';
+    const btn = document.getElementById('mobLoginSubmitBtn');
+    const origBtnText = btn ? btn.textContent : 'Sign In to Mobile App';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+    }
     try {
-      if (window.crypto && crypto.subtle) pwdHash = await sha256(rawPwd);
-    } catch (err) {}
-
-    let matched = ROLE_ACCOUNTS.find(a => a.ids.includes(normalizedId) && ((a.passHash && pwdHash === a.passHash) || rawPwd === a.pass));
-    if (!matched) {
+      const normalizedId = rawId.toLowerCase();
+      let pwdHash = '';
       try {
-        const storedAccts = JSON.parse(localStorage.getItem('algorise_user_accounts_v1') || '[]');
-        const dyn = storedAccts.find(u => u.active !== false && String(u.email || '').toLowerCase() === normalizedId && rawPwd === u.pass);
-        if (dyn) {
-          matched = {
-            roleKey: dyn.roleKey,
-            roleLevel: dyn.roleLevel,
-            roleLabel: dyn.roleLabel,
-            name: dyn.name,
-            email: dyn.email,
-            empCode: dyn.empCode || 'EMP-002'
-          };
-        }
+        if (window.crypto && crypto.subtle) pwdHash = await sha256(rawPwd);
       } catch (err) {}
-    }
 
-    if (!matched && (/^\d{12}$/.test(normalizedId) || /^\d{4}$/.test(normalizedId) || /^emp-\d{3,6}$/.test(normalizedId)) && rawPwd === 'Employee@123') {
-      matched = Object.assign({}, ROLE_ACCOUNTS.find(a => a.roleKey === 'employee'), {
-        name: `Operator (${rawId.toUpperCase()})`,
-        empCode: rawId.toUpperCase(),
-        email: rawId.toUpperCase()
-      });
-    }
+      let matched = ROLE_ACCOUNTS.find(a => a.ids.includes(normalizedId) && ((a.passHash && pwdHash === a.passHash) || rawPwd === a.pass));
+      if (!matched) {
+        try {
+          const storedAccts = JSON.parse(localStorage.getItem('algorise_user_accounts_v1') || '[]');
+          const dyn = storedAccts.find(u => u.active !== false && String(u.email || '').toLowerCase() === normalizedId && rawPwd === u.pass);
+          if (dyn) {
+            matched = {
+              roleKey: dyn.roleKey,
+              roleLevel: dyn.roleLevel,
+              roleLabel: dyn.roleLabel,
+              name: dyn.name,
+              email: dyn.email,
+              empCode: dyn.empCode || 'EMP-002'
+            };
+          }
+        } catch (err) {}
+      }
 
-    let cloudSyncToken = '';
-    if (window.AlgoriseCloudSync && AlgoriseCloudSync.authenticate) {
-      try {
-        const cloudAuth = await AlgoriseCloudSync.authenticate(rawId, rawPwd);
-        if (cloudAuth && cloudAuth.authenticated) {
-          cloudSyncToken = cloudAuth.sync_token || '';
-          if (!matched && cloudAuth.user) matched = cloudAuth.user;
+      if (!matched && (/^\d{12}$/.test(normalizedId) || /^\d{4}$/.test(normalizedId) || /^emp-\d{3,6}$/.test(normalizedId)) && rawPwd === 'Employee@123') {
+        matched = Object.assign({}, ROLE_ACCOUNTS.find(a => a.roleKey === 'employee'), {
+          name: `Operator (${rawId.toUpperCase()})`,
+          empCode: rawId.toUpperCase(),
+          email: rawId.toUpperCase()
+        });
+      }
+
+      let cloudSyncToken = '';
+      if (!matched && window.AlgoriseCloudSync && AlgoriseCloudSync.authenticate) {
+        try {
+          const cloudAuth = await AlgoriseCloudSync.authenticate(rawId, rawPwd, 8000);
+          if (cloudAuth && cloudAuth.authenticated) {
+            cloudSyncToken = cloudAuth.sync_token || '';
+            if (cloudAuth.user) matched = cloudAuth.user;
+          }
+        } catch (authErr) {
+          if (authErr && authErr.status === 401) matched = null;
         }
-      } catch (authErr) {
-        if (authErr && authErr.status === 401) matched = null;
+      }
+
+      if (!matched) {
+        showToast('Invalid User ID or Password.', 'danger');
+        return;
+      }
+
+      const sess = {
+        authenticated: true,
+        sessionVer: '20261224_sync',
+        syncToken: cloudSyncToken,
+        user: {
+          name: matched.name,
+          email: matched.email,
+          roleKey: matched.roleKey,
+          roleLevel: matched.roleLevel,
+          roleLabel: matched.roleLabel,
+          role: matched.roleLabel,
+          empCode: matched.empCode,
+          rootDeveloper: matched.roleKey === 'developer',
+          company: 'Process House HRMS',
+          branch: 'JMFU2 (17-33-37, TANTITHAIYA)'
+        },
+        token: 'alg_mob_' + btoa(Date.now() + ':' + matched.roleKey),
+        expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000
+      };
+      saveSession(sess);
+      state.session = sess;
+      const allowed = allowedTabsForRole(matched.roleKey);
+      state.activeTab = allowed[0] || 'punch';
+      renderAppView();
+      showToast(`Signed in as ${matched.name} (${matched.roleLabel})`, 'success');
+
+      if (window.AlgoriseCloudSync) {
+        if (cloudSyncToken && AlgoriseCloudSync.pullNow) {
+          AlgoriseCloudSync.pullNow(true).catch(() => {});
+        } else if (!cloudSyncToken && AlgoriseCloudSync.attachSessionTokenAndSync) {
+          AlgoriseCloudSync.attachSessionTokenAndSync(rawId, rawPwd).catch(() => {});
+        }
+      }
+    } finally {
+      if (btn && document.body.contains(btn)) {
+        btn.disabled = false;
+        btn.textContent = origBtnText;
       }
     }
-
-    if (!matched) {
-      showToast('Invalid User ID or Password.', 'danger');
-      return;
-    }
-
-    const sess = {
-      authenticated: true,
-      sessionVer: '20261223_sync',
-      syncToken: cloudSyncToken,
-      user: {
-        name: matched.name,
-        email: matched.email,
-        roleKey: matched.roleKey,
-        roleLevel: matched.roleLevel,
-        roleLabel: matched.roleLabel,
-        role: matched.roleLabel,
-        empCode: matched.empCode,
-        rootDeveloper: matched.roleKey === 'developer',
-        company: 'Process House HRMS',
-        branch: 'JMFU2 (17-33-37, TANTITHAIYA)'
-      },
-      token: 'alg_mob_' + btoa(Date.now() + ':' + matched.roleKey),
-      expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000
-    };
-    saveSession(sess);
-    state.session = sess;
-    if (cloudSyncToken && window.AlgoriseCloudSync && AlgoriseCloudSync.pullNow) {
-      try { await AlgoriseCloudSync.pullNow(true); } catch (e) {}
-    }
-    const allowed = allowedTabsForRole(matched.roleKey);
-    state.activeTab = allowed[0] || 'punch';
-    renderAppView();
-    showToast(`Signed in as ${matched.name} (${matched.roleLabel})`, 'success');
   }
 
   function fillCredential(roleKey) {
@@ -620,7 +638,7 @@
               <button type="button" id="mobTogglePwd" class="absolute right-2.5 top-2 text-slate-500 text-xs p-1"><i class="fa-solid fa-eye"></i></button>
             </div>
           </div>
-          <button type="submit" class="w-full py-3 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-extrabold transition shadow">
+          <button type="submit" id="mobLoginSubmitBtn" class="w-full py-3 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-extrabold transition shadow">
             Sign In to Mobile App
           </button>
         </form>

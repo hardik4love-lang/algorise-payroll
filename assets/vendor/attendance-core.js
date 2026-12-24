@@ -26,6 +26,14 @@ const AlgoriseAttendance = (function() {
   const COOLDOWN_MS = 60 * 1000;
 
   const MACHINE_LIST = [
+    '37 JET',
+    '35-36 JET',
+    '29-30 JET',
+    '25-26 JET',
+    'JIGGER MACHINE',
+    'ZERO-ZERO (1)',
+    'ZERO-ZERO (2)',
+    'INCHARGE',
     'Jet Dyeing #1',
     'Jet Dyeing #2',
     'RBC Dyeing Line A',
@@ -49,6 +57,21 @@ const AlgoriseAttendance = (function() {
   ];
 
   const DESIGNATION_LIST = [
+    'INCHARGE',
+    'JOBBER',
+    'OPERATOR',
+    'JT OPT',
+    'ASST. Opt',
+    'HELPER',
+    'HELPER (F)',
+    'SELAI MAN',
+    'SELAIMAN',
+    'Flater Man',
+    'CHECKER MAN',
+    'SILAI',
+    'LOADING',
+    'ADMIN',
+    'SPOTING',
     'Machine Operator',
     'Senior Master',
     'Jet Operator',
@@ -421,13 +444,15 @@ const AlgoriseAttendance = (function() {
   ];
 
   const DEFAULT_DEPARTMENTS = [
-    'RO PLANT', 'MAINTENANCE', 'SPOTTING', 'FOLDING', 'GREY LOADING',
-    'DYEING DEPT (RBC)', 'LABOUR', 'DRUM', 'JET', 'WASHING', 'BOILER & UTILITY', 'ADMINISTRATION'
+    'RO PLANT', 'SPOTING', 'MAINTANANCE', 'GREY LOADING', 'FOLDING',
+    'DYEING DEPT (RBC)', 'DYEING DEPT (BM)', 'DYEING DEPT (Y)', 'SECURITY',
+    'GREY SIKKA (D)', 'GREY SIKKA (S)', 'GENERAL STAFF',
+    'MAINTENANCE', 'SPOTTING', 'LABOUR', 'DRUM', 'JET', 'WASHING', 'BOILER & UTILITY', 'ADMINISTRATION'
   ].map((name, i) => ({
     id: 'DEPT-' + String(i + 1).padStart(2, '0'),
     name,
     branch: 'JMFU2 (Tantithaiya)',
-    head: name === 'FOLDING' ? 'Diwakar Ray' : name === 'ADMINISTRATION' ? 'Anil Thakker' : 'Section Incharge',
+    head: name === 'FOLDING' ? 'Diwakar Ray' : name === 'RO PLANT' ? 'DHEERAJ KUMAR SINGH' : name === 'SPOTING' ? 'AMAN SANJAY PANDEY' : name === 'MAINTANANCE' ? 'NURZAN KUMARI JMALUDIN' : name === 'ADMINISTRATION' ? 'Anil Thakker' : 'Section Incharge',
     status: 'Active',
     _ts: 1
   }));
@@ -477,6 +502,17 @@ const AlgoriseAttendance = (function() {
     if (!Array.isArray(list)) {
       list = spec.defaults.map(x => Object.assign({}, x));
       safeWrite(spec.key, list);
+    } else if (list.length > 0 && list.every(x => Number(x._ts || 0) <= 1)) {
+      const existingNames = new Set(list.map(x => String(x.name || '').trim().toLowerCase()));
+      let added = false;
+      for (const d of spec.defaults) {
+        if (!existingNames.has(String(d.name || '').trim().toLowerCase())) {
+          list.push(Object.assign({}, d));
+          existingNames.add(String(d.name || '').trim().toLowerCase());
+          added = true;
+        }
+      }
+      if (added) safeWrite(spec.key, list);
     }
     return list;
   }

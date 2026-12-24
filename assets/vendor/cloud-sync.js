@@ -251,8 +251,17 @@
     return state;
   }
 
-  async function authenticate(userId, password) {
-    const resp = await fetch(`${API_BASE}/hrms/portal-auth`, {
+  function fetchWithTimeout(url, options, timeoutMs) {
+    const ms = Number(timeoutMs || 15000);
+    if (typeof AbortController === 'undefined') return fetch(url, options);
+    const ctrl = new AbortController();
+    const t = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, ms);
+    const opts = Object.assign({}, options || {}, { signal: ctrl.signal });
+    return fetch(url, opts).finally(() => clearTimeout(t));
+  }
+
+  async function authenticate(userId, password, timeoutMs) {
+    const resp = await fetchWithTimeout(`${API_BASE}/hrms/portal-auth`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -260,7 +269,7 @@
         user_id: String(userId || '').trim(),
         password: String(password || '')
       })
-    });
+    }, timeoutMs || 8000);
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       const err = new Error(data.detail || `HTTP ${resp.status}`);
@@ -268,6 +277,26 @@
       throw err;
     }
     return data;
+  }
+
+  async function attachSessionTokenAndSync(userId, password) {
+    try {
+      setStatus('syncing', 'Connecting Sync...');
+      const cloudAuth = await authenticate(userId, password, 45000);
+      if (cloudAuth && cloudAuth.authenticated && cloudAuth.sync_token) {
+        const cur = getSession();
+        if (cur && cur.user && String(cur.user.email || '').toLowerCase() === String((cloudAuth.user && cloudAuth.user.email) || cur.user.email || '').toLowerCase()) {
+          cur.syncToken = cloudAuth.sync_token;
+          safeWriteJson('algorise_session', cur);
+          try { sessionStorage.setItem('algorise_session', JSON.stringify(cur)); } catch (e) {}
+          await pullNow(true);
+          return true;
+        }
+      }
+    } catch (e) {
+      setStatus('offline', 'Offline Queue');
+    }
+    return false;
   }
 
   async function pullNow(forceFull) {
@@ -285,10 +314,10 @@
     try {
       const curVer = forceFull ? 0 : Number(localStorage.getItem(VER_KEY) || 0);
       const url = `${API_BASE}/hrms/portal-sync?workspace_id=${encodeURIComponent(WORKSPACE_ID)}&since_version=${curVer}`;
-      const resp = await fetch(url, {
+      const resp = await fetchWithTimeout(url, {
         method: 'GET',
         headers: { Authorization: `Bearer ${tok}` }
-      });
+      }, 15000);
       if (resp.status === 401) {
         setStatus('error', 'Re-login to Sync');
         return null;
@@ -342,7 +371,7 @@
     setStatus('syncing', 'Syncing...');
     try {
       const curVer = Number(localStorage.getItem(VER_KEY) || 0);
-      const resp = await fetch(`${API_BASE}/hrms/portal-sync`, {
+      const resp = await fetchWithTimeout(`${API_BASE}/hrms/portal-sync`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -354,7 +383,7 @@
           updated_by: getActorName(),
           state: collectLocalState()
         })
-      });
+      }, 15000);
       if (!resp.ok) {
         setStatus(resp.status === 401 ? 'error' : 'offline', resp.status === 401 ? 'Re-login to Sync' : 'Sync Retry');
         return null;
@@ -421,6 +450,7 @@
     API_BASE,
     WORKSPACE_ID,
     authenticate,
+    attachSessionTokenAndSync,
     pullNow,
     pushNow,
     syncNow: () => (localStorage.getItem(DIRTY_KEY) === '1' ? pushNow() : pullNow(true)),

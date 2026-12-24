@@ -1,5 +1,5 @@
 // Network-first cleanup Service Worker for /mobile/ scope (replaces stale cache-first v2.5)
-const CACHE_NAME = 'peopleos-mobile-v2026122402';
+const CACHE_NAME = 'peopleos-mobile-v2026122403';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
