@@ -67,7 +67,8 @@
         'attendance.html', 'attendance-logs.html', 'attendance-report.html', 'monthly-report.html',
         'biometric-devices.html', 'qr.html', 'nfc.html', 'office-times.html', 'daily-credit.html',
         'location-logs.html', 'attendance-settings.html', 'leave-request.html', 'leave-request-create.html',
-        'shift-management.html', 'canteen.html', 'face-kiosk.html', 'users.html', 'user-management.html', 'roles.html'
+        'shift-management.html', 'canteen.html', 'face-kiosk.html', 'users.html', 'user-management.html', 'roles.html',
+        'companies.html', 'company.html', 'company-management.html', 'branches.html', 'departments.html', 'machines.html', 'posts.html'
       ]
     },
     supervisor: {

@@ -17,6 +17,12 @@ const AlgoriseAttendance = (function() {
   const STORAGE_KEY_ROSTER = 'algorise_employee_roster_v1';
   const STORAGE_KEY_CANTEEN = 'algorise_canteen_logs_v1';
   const STORAGE_KEY_ACCOUNTS = 'algorise_user_accounts_v1';
+  const STORAGE_KEY_COMPANIES = 'algorise_companies_v1';
+  const STORAGE_KEY_BRANCHES = 'algorise_branches_v1';
+  const STORAGE_KEY_DEPTS = 'algorise_departments_v1';
+  const STORAGE_KEY_MACHINES = 'algorise_machines_v1';
+  const STORAGE_KEY_DESIGS = 'algorise_designations_v1';
+  const STORAGE_KEY_DELETED_MASTERS = 'algorise_deleted_masters_v1';
   const COOLDOWN_MS = 60 * 1000;
 
   const MACHINE_LIST = [
@@ -406,8 +412,135 @@ const AlgoriseAttendance = (function() {
     return record;
   }
 
+  const DEFAULT_COMPANIES = [
+    { id: 'CMP-01', name: 'Process House HRMS', owner: 'Anil Thakker (Senior Manager)', email: 'Anilraymanga@gmail.com', phone: '9376068009', status: 'Active', _ts: 1 }
+  ];
+
+  const DEFAULT_BRANCHES = [
+    { id: 'BR-01', name: 'JMFU2 (Tantithaiya)', company: 'Process House HRMS', location: '17-33-37, Tantithaiya, Surat', phone: '9376068009', status: 'Active', _ts: 1 }
+  ];
+
+  const DEFAULT_DEPARTMENTS = [
+    'RO PLANT', 'MAINTENANCE', 'SPOTTING', 'FOLDING', 'GREY LOADING',
+    'DYEING DEPT (RBC)', 'LABOUR', 'DRUM', 'JET', 'WASHING', 'BOILER & UTILITY', 'ADMINISTRATION'
+  ].map((name, i) => ({
+    id: 'DEPT-' + String(i + 1).padStart(2, '0'),
+    name,
+    branch: 'JMFU2 (Tantithaiya)',
+    head: name === 'FOLDING' ? 'Diwakar Ray' : name === 'ADMINISTRATION' ? 'Anil Thakker' : 'Section Incharge',
+    status: 'Active',
+    _ts: 1
+  }));
+
+  const DEFAULT_MACHINES = MACHINE_LIST.map((name, i) => ({
+    id: 'MCH-' + String(i + 1).padStart(2, '0'),
+    name,
+    workType: 'Machine',
+    branch: 'JMFU2 (Tantithaiya)',
+    dept: name.includes('Jet') ? 'JET' : name.includes('RBC') ? 'DYEING DEPT (RBC)' : name.includes('Folding') ? 'FOLDING' : name.includes('Drum') ? 'DRUM' : name.includes('Wash') ? 'WASHING' : name.includes('Boiler') || name.includes('RO') ? 'BOILER & UTILITY' : 'MAINTENANCE',
+    post: 'Machine Operator',
+    ratePerDay: 520,
+    status: 'Active',
+    _ts: 1
+  })).concat(CLERICAL_LIST.map((name, i) => ({
+    id: 'CLR-' + String(i + 1).padStart(2, '0'),
+    name,
+    workType: 'Clerical Work',
+    branch: 'JMFU2 (Tantithaiya)',
+    dept: 'ADMINISTRATION',
+    post: 'Timekeeper / HR Clerk',
+    ratePerDay: 550,
+    status: 'Active',
+    _ts: 1
+  })));
+
+  const DEFAULT_DESIGNATIONS = DESIGNATION_LIST.map((name, i) => ({
+    id: 'DSG-' + String(i + 1).padStart(2, '0'),
+    name,
+    dept: 'ALL',
+    status: 'Active',
+    _ts: 1
+  }));
+
+  const MASTER_SPECS = {
+    company: { key: STORAGE_KEY_COMPANIES, defaults: DEFAULT_COMPANIES, prefix: 'CMP-' },
+    branch: { key: STORAGE_KEY_BRANCHES, defaults: DEFAULT_BRANCHES, prefix: 'BR-' },
+    department: { key: STORAGE_KEY_DEPTS, defaults: DEFAULT_DEPARTMENTS, prefix: 'DEPT-' },
+    machine: { key: STORAGE_KEY_MACHINES, defaults: DEFAULT_MACHINES, prefix: 'MCH-' },
+    designation: { key: STORAGE_KEY_DESIGS, defaults: DEFAULT_DESIGNATIONS, prefix: 'DSG-' }
+  };
+
+  function getMasterList(kind) {
+    const spec = MASTER_SPECS[kind];
+    if (!spec) return [];
+    let list = safeRead(spec.key, null);
+    if (!Array.isArray(list)) {
+      list = spec.defaults.map(x => Object.assign({}, x));
+      safeWrite(spec.key, list);
+    }
+    return list;
+  }
+
+  function emitMastersChanged(kind, item) {
+    try {
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('algorise:masters', { detail: { kind, item } }));
+    } catch (e) {}
+  }
+
+  function upsertMasterItem(kind, item) {
+    const spec = MASTER_SPECS[kind];
+    if (!spec || !item || !String(item.name || '').trim()) return { error: true, message: 'Name is required.' };
+    const list = getMasterList(kind).slice();
+    const cleanName = kind === 'department' ? String(item.name).trim().toUpperCase() : String(item.name).trim();
+    const id = String(item.id || '').trim();
+    const now = Date.now();
+    const dup = list.find(x => x.id !== id && String(x.name || '').trim().toLowerCase() === cleanName.toLowerCase());
+    if (dup) return { error: true, message: `"${cleanName}" already exists.` };
+    const idx = id ? list.findIndex(x => x.id === id) : -1;
+    const saved = Object.assign(
+      idx >= 0 ? list[idx] : { id: spec.prefix + Math.random().toString(36).slice(2, 6).toUpperCase() + '-' + (list.length + 1), status: 'Active' },
+      item,
+      { name: cleanName, _ts: now }
+    );
+    if (idx >= 0) list[idx] = saved;
+    else list.unshift(saved);
+    safeWrite(spec.key, list);
+    emitMastersChanged(kind, saved);
+    return saved;
+  }
+
+  function deleteMasterItem(kind, id) {
+    const spec = MASTER_SPECS[kind];
+    if (!spec || !id) return false;
+    const list = getMasterList(kind);
+    const next = list.filter(x => x.id !== id);
+    if (next.length === list.length) return false;
+    safeWrite(spec.key, next);
+    try {
+      const tombs = safeRead(STORAGE_KEY_DELETED_MASTERS, []);
+      tombs.push({ id: String(id), kind, deletedAt: Date.now() });
+      safeWrite(STORAGE_KEY_DELETED_MASTERS, tombs.slice(-500));
+    } catch (e) {}
+    emitMastersChanged(kind, { id, deleted: true });
+    return true;
+  }
+
   function getWorkOptions() {
-    return { machines: MACHINE_LIST.slice(), clerical: CLERICAL_LIST.slice(), designations: DESIGNATION_LIST.slice() };
+    const mList = getMasterList('machine').filter(m => m.status !== 'Inactive');
+    const machines = mList.filter(m => (m.workType || 'Machine') !== 'Clerical Work').map(m => m.name);
+    const clerical = mList.filter(m => m.workType === 'Clerical Work').map(m => m.name);
+    const designations = getMasterList('designation').filter(d => d.status !== 'Inactive').map(d => d.name);
+    const departments = getMasterList('department').filter(d => d.status !== 'Inactive').map(d => d.name);
+    const companies = getMasterList('company').filter(c => c.status !== 'Inactive').map(c => c.name);
+    const branches = getMasterList('branch').filter(b => b.status !== 'Inactive').map(b => b.name);
+    return {
+      machines: machines.length ? machines : MACHINE_LIST.slice(),
+      clerical: clerical.length ? clerical : CLERICAL_LIST.slice(),
+      designations: designations.length ? designations : DESIGNATION_LIST.slice(),
+      departments: departments.length ? departments : DEFAULT_DEPARTMENTS.map(d => d.name),
+      companies: companies.length ? companies : DEFAULT_COMPANIES.map(c => c.name),
+      branches: branches.length ? branches : DEFAULT_BRANCHES.map(b => b.name)
+    };
   }
 
   function updateEmployeeAssignment(empCode, patch) {
@@ -1322,6 +1455,14 @@ const AlgoriseAttendance = (function() {
     updateEmployeeAssignment,
     inferWorkAssignment,
     getWorkOptions,
+    getMasterList,
+    upsertMasterItem,
+    deleteMasterItem,
+    getCompanies: () => getMasterList('company'),
+    getBranches: () => getMasterList('branch'),
+    getDepartments: () => getMasterList('department'),
+    getMachines: () => getMasterList('machine'),
+    getDesignations: () => getMasterList('designation'),
     getRoleAccounts,
     canManageRole,
     upsertRoleAccount,

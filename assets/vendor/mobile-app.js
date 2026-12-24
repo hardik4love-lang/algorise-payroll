@@ -17,11 +17,21 @@
     { roleKey: 'canteen', roleLevel: 6, roleLabel: 'Canteen Operator', ids: ['canteen@algorise-ai.com', 'canteen'], pass: 'Canteen@123', name: 'Maheshbhai Counter #1 (Canteen)', email: 'canteen@algorise-ai.com', empCode: 'EMP-006' }
   ];
 
-  const DEPTS = ['RO PLANT', 'MAINTENANCE', 'SPOTTING', 'FOLDING', 'GREY LOADING', 'DYEING DEPT (RBC)', 'LABOUR', 'DRUM', 'JET', 'WASHING', 'BOILER & UTILITY', 'ADMINISTRATION'];
+  const DEFAULT_DEPTS = ['RO PLANT', 'MAINTENANCE', 'SPOTTING', 'FOLDING', 'GREY LOADING', 'DYEING DEPT (RBC)', 'LABOUR', 'DRUM', 'JET', 'WASHING', 'BOILER & UTILITY', 'ADMINISTRATION'];
+
+  function getDepartmentsList() {
+    if (window.AlgoriseAttendance && AlgoriseAttendance.getDepartments) {
+      const list = AlgoriseAttendance.getDepartments().filter(d => d.status !== 'Inactive').map(d => d.name);
+      if (list.length) return list;
+    }
+    return DEFAULT_DEPTS.slice();
+  }
 
   const state = {
     session: null,
     activeTab: 'punch',
+    masterKind: 'company',
+    editingMasterId: null,
     editingPunchId: null,
     editingDraft: null,
     listDate: new Date().toISOString().slice(0, 10),
@@ -104,22 +114,53 @@
 
   function allowedTabsForRole(roleKey) {
     if (roleKey === 'supervisor') return ['punch', 'punches', 'onboard', 'camera'];
-    if (roleKey === 'incharge') return ['punch', 'punches', 'onboard', 'camera', 'stock'];
+    if (roleKey === 'incharge') return ['punch', 'punches', 'onboard', 'camera', 'masters', 'stock'];
     if (roleKey === 'canteen') return ['punches'];
     if (roleKey === 'employee') return ['punches', 'camera'];
-    return ['punch', 'punches', 'onboard', 'camera', 'stock', 'payroll'];
+    return ['punch', 'punches', 'onboard', 'camera', 'masters', 'stock', 'payroll'];
   }
 
   function filterRoster(query) {
     const roster = AlgoriseAttendance.getRoster();
     const q = String(query || '').trim().toLowerCase();
     if (!q) return roster;
-    return roster.filter(e => {
+    const normQ = q.replace(/[-\s]+/g, '');
+    const exactLast4 = [];
+    const partial = [];
+    roster.forEach(e => {
       const code = String(e.code || '').toLowerCase();
+      const normCode = code.replace(/[-\s]+/g, '');
       const l4 = String(e.aadhaarLast4 || code.slice(-4)).toLowerCase();
       const nm = String(e.employee || '').toLowerCase();
       const dept = String(e.dept || '').toLowerCase();
-      return code.includes(q) || l4.includes(q) || nm.includes(q) || dept.includes(q);
+      if (l4 === normQ || normCode.endsWith(normQ)) {
+        exactLast4.push(e);
+      } else if (code.includes(q) || normCode.includes(normQ) || l4.includes(normQ) || nm.includes(q) || dept.includes(q)) {
+        partial.push(e);
+      }
+    });
+    return exactLast4.concat(partial);
+  }
+
+  function getFilteredPunches(rosterMap) {
+    const punches = AlgoriseAttendance.getPunches();
+    const q = String(state.listSearch || '').trim().toLowerCase();
+    const normQ = q.replace(/[-\s]+/g, '');
+    return punches.filter(p => {
+      if (state.listDate && (p.date || '') !== state.listDate) return false;
+      if (state.listShift !== 'ALL' && (p.shift || '') !== state.listShift) return false;
+      if (!q) return true;
+      const emp = (rosterMap && rosterMap[p.code]) || {};
+      const code = String(p.code || '').toLowerCase();
+      const normCode = code.replace(/[-\s]+/g, '');
+      const l4 = String(emp.aadhaarLast4 || code.slice(-4)).toLowerCase();
+      return (p.employee || '').toLowerCase().includes(q)
+        || code.includes(q)
+        || normCode.includes(normQ)
+        || l4.includes(normQ)
+        || (p.dept || '').toLowerCase().includes(q)
+        || (p.machineOrWork || '').toLowerCase().includes(q)
+        || (p.designation || '').toLowerCase().includes(q);
     });
   }
 
@@ -348,13 +389,16 @@
 
   function refreshEmpDropdown(query) {
     state.empQuery = query || '';
+    const roster = AlgoriseAttendance.getRoster();
     const matches = filterRoster(state.empQuery);
     const sel = document.getElementById('mobManEmpSel');
+    const infoEl = document.getElementById('mobEmpSearchInfo');
     if (!sel) return;
     if (!matches.length) {
       sel.innerHTML = `<option value="">No employee found matching "${esc(state.empQuery)}"</option>`;
       state.selectedEmpCode = '';
       renderEmpCardPreview();
+      if (infoEl) infoEl.innerHTML = `<span class="text-rose-600 font-bold">No match found for "${esc(state.empQuery.trim())}"</span>`;
       return;
     }
     sel.innerHTML = matches.map(e => {
@@ -366,6 +410,15 @@
     }
     sel.value = state.selectedEmpCode;
     syncFormFieldsToEmployee(state.selectedEmpCode);
+    if (infoEl) {
+      if (state.empQuery.trim()) {
+        const top = matches.find(m => m.code === state.selectedEmpCode) || matches[0];
+        const l4 = top.aadhaarLast4 || String(top.code || '').slice(-4);
+        infoEl.innerHTML = `<span class="text-emerald-700 font-bold">Matched ${matches.length}/${roster.length}: ${esc(top.employee)} [${esc(l4)}]</span>`;
+      } else {
+        infoEl.innerHTML = '';
+      }
+    }
   }
 
   function startEditPunch(punchId) {
@@ -614,12 +667,8 @@
     roster.forEach(e => { rosterMap[e.code] = e; });
     if (!state.selectedEmpCode && roster[0]) state.selectedEmpCode = roster[0].code;
 
-    const punches = AlgoriseAttendance.getPunches();
-    const filteredPunches = punches.filter(p =>
-      (!state.listDate || (p.date || '') === state.listDate) &&
-      (state.listShift === 'ALL' || (p.shift || '') === state.listShift) &&
-      (!state.listSearch || (p.employee || '').toLowerCase().includes(state.listSearch) || (p.code || '').toLowerCase().includes(state.listSearch) || (p.machineOrWork || '').toLowerCase().includes(state.listSearch))
-    );
+    const filteredPunches = getFilteredPunches(rosterMap);
+    const deptsList = getDepartmentsList();
 
     const workOpts = getWorkOptionsList();
     const shifts = getShiftsList();
@@ -628,11 +677,23 @@
     const payList = (typeof AlgorisePayroll !== 'undefined' && AlgorisePayroll.getRecords) ? AlgorisePayroll.getRecords() : [];
     const paySum = (typeof AlgorisePayroll !== 'undefined' && AlgorisePayroll.getSummary) ? AlgorisePayroll.getSummary() : { net: 0 };
 
+    const masterKinds = [
+      { key: 'company', label: 'Company', subLabel: 'Owner / Phone' },
+      { key: 'branch', label: 'Branch', subLabel: 'Location / Address' },
+      { key: 'department', label: 'Dept', subLabel: 'Department Head' },
+      { key: 'machine', label: 'Machine', subLabel: 'Machine / Clerical Work' },
+      { key: 'designation', label: 'Desig', subLabel: 'Department Scope' }
+    ];
+    const activeMasterSpec = masterKinds.find(k => k.key === state.masterKind) || masterKinds[0];
+    const masterItems = (AlgoriseAttendance.getMasterList && AlgoriseAttendance.getMasterList(activeMasterSpec.key)) || [];
+    const editingMaster = state.editingMasterId ? masterItems.find(x => x.id === state.editingMasterId) : null;
+
     const navMeta = {
       punch: { icon: 'fa-fingerprint', label: 'Manual Punch' },
       punches: { icon: 'fa-clipboard-list', label: 'Punched List' },
       onboard: { icon: 'fa-id-card', label: 'Add Emp' },
       camera: { icon: 'fa-camera', label: 'Cam Punch' },
+      masters: { icon: 'fa-sliders', label: 'Masters' },
       stock: { icon: 'fa-boxes-stacked', label: 'Stock' },
       payroll: { icon: 'fa-indian-rupee-sign', label: 'Payroll' }
     };
@@ -680,7 +741,11 @@
               <form id="mobManualPunchForm" class="space-y-2.5 text-xs">
                 <div>
                   <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Search Employee (Code / Last 4 / Name)</label>
-                  <input type="text" id="mobEmpSearch" value="${esc(state.empQuery)}" placeholder="Type last 4 ID, code, or name..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white mb-1.5" />
+                  <div class="flex gap-1.5 mb-1">
+                    <input type="text" id="mobEmpSearch" value="${esc(state.empQuery)}" placeholder="Type last 4 ID, code, or name..." autocomplete="off" class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                    <button type="button" id="mobEmpSearchClear" class="px-2.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-slate-600 text-xs font-bold" title="Clear search">&times;</button>
+                  </div>
+                  <div id="mobEmpSearchInfo" class="text-[10px] mb-1"></div>
                   <select id="mobManEmpSel" class="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-white"></select>
                 </div>
                 <div id="mobSelEmpCard" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"></div>
@@ -702,7 +767,7 @@
                   <div>
                     <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Department</label>
                     <select id="mobManDept" class="w-full px-2 py-2 border border-slate-300 rounded-xl text-xs bg-white font-semibold">
-                      ${DEPTS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('')}
+                      ${deptsList.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('')}
                     </select>
                   </div>
                   <div>
@@ -764,7 +829,7 @@
             <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs space-y-2 text-xs">
               <div class="flex items-center justify-between">
                 <span class="font-black text-slate-900 uppercase">Punched Name List &amp; History</span>
-                <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">${filteredPunches.length} Punched</span>
+                <span id="mobPunchedCountBadge" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">${filteredPunches.length} Punched</span>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 <div class="flex gap-1">
@@ -776,9 +841,9 @@
                   ${shifts.map(s => `<option value="${esc(s)}" ${state.listShift === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
                 </select>
               </div>
-              <input type="text" id="mobFilterSearch" value="${esc(state.listSearch)}" placeholder="Search punched worker by name, code, machine..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
+              <input type="text" id="mobFilterSearch" value="${esc(state.listSearch)}" placeholder="Search by last 4 ID, emp code, name, or machine..." autocomplete="off" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs" />
             </div>
-            <div class="space-y-2">${punchedListCardsHtml(filteredPunches, rosterMap)}</div>
+            <div id="mobPunchedListWrap" class="space-y-2">${punchedListCardsHtml(filteredPunches, rosterMap)}</div>
           ` : ''}
 
           ${state.activeTab === 'onboard' ? `
@@ -818,7 +883,7 @@
                   <div>
                     <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Department</label>
                     <select id="mobOnbDept" class="w-full px-2 py-2 border border-slate-300 rounded-lg text-xs">
-                      ${DEPTS.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('')}
+                      ${deptsList.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('')}
                     </select>
                   </div>
                 </div>
@@ -855,6 +920,57 @@
               <div class="grid grid-cols-2 gap-2">
                 <button type="button" onclick="AlgoriseMobileApp.startCamera()" class="py-2.5 rounded-xl bg-emerald-600 text-white font-bold">Start Camera</button>
                 <button type="button" onclick="AlgoriseMobileApp.camPunchNow()" class="py-2.5 rounded-xl bg-blue-600 text-white font-bold">Capture &amp; Punch</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${state.activeTab === 'masters' ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-xs space-y-3 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-black text-slate-900 uppercase">Masters Setup (Auto-Sync)</span>
+                <span class="text-[10px] font-bold text-teal-700">${masterItems.length} ${esc(activeMasterSpec.label)}</span>
+              </div>
+              <div class="grid grid-cols-5 gap-1">
+                ${masterKinds.map(k => `
+                  <button type="button" onclick="AlgoriseMobileApp.setMasterKind('${k.key}')" class="py-1.5 px-1 rounded-lg text-[10px] font-extrabold border ${state.masterKind === k.key ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200'}">${k.label}</button>
+                `).join('')}
+              </div>
+              <form id="mobMastersForm" class="p-2.5 rounded-xl bg-slate-50 border ${editingMaster ? 'border-amber-400' : 'border-slate-200'} space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-[11px] text-slate-800">${editingMaster ? 'Edit ' + esc(activeMasterSpec.label) : '+ Add ' + esc(activeMasterSpec.label)}</span>
+                  ${editingMaster ? `<button type="button" onclick="AlgoriseMobileApp.cancelMasterEdit()" class="text-[10px] font-bold text-slate-600 underline">Cancel</button>` : ''}
+                </div>
+                <input type="text" id="mobMasterName" required value="${esc((editingMaster && editingMaster.name) || '')}" placeholder="${esc(activeMasterSpec.label)} Name *" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs bg-white font-semibold" />
+                ${activeMasterSpec.key === 'machine' ? `
+                  <div class="grid grid-cols-2 gap-2">
+                    <select id="mobMasterWorkType" class="px-2 py-2 border border-slate-300 rounded-lg text-xs bg-white">
+                      <option value="Machine" ${(editingMaster && editingMaster.workType === 'Clerical Work') ? '' : 'selected'}>Machine</option>
+                      <option value="Clerical Work" ${(editingMaster && editingMaster.workType === 'Clerical Work') ? 'selected' : ''}>Clerical Work</option>
+                    </select>
+                    <select id="mobMasterDept" class="px-2 py-2 border border-slate-300 rounded-lg text-xs bg-white">
+                      ${deptsList.map(d => `<option value="${esc(d)}" ${editingMaster && editingMaster.dept === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}
+                    </select>
+                  </div>
+                ` : `
+                  <input type="text" id="mobMasterExtra" value="${esc((editingMaster && (editingMaster.owner || editingMaster.location || editingMaster.head || editingMaster.dept)) || '')}" placeholder="${esc(activeMasterSpec.subLabel)} (Optional)" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs bg-white" />
+                `}
+                <button type="submit" class="w-full py-2 rounded-xl ${editingMaster ? 'bg-amber-600' : 'bg-teal-700'} text-white font-extrabold text-xs">
+                  ${editingMaster ? 'Update ' + esc(activeMasterSpec.label) : 'Add ' + esc(activeMasterSpec.label)}
+                </button>
+              </form>
+              <div class="space-y-1.5">
+                ${masterItems.map(m => `
+                  <div class="p-2.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="font-extrabold text-slate-900 truncate">${esc(m.name)}</div>
+                      <div class="text-[10px] text-slate-500 truncate">${esc(m.workType || m.owner || m.location || m.head || m.dept || m.id)}</div>
+                    </div>
+                    <div class="flex gap-1.5 shrink-0">
+                      <button type="button" onclick="AlgoriseMobileApp.editMaster('${activeMasterSpec.key}','${esc(m.id)}')" class="px-2 py-1 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">Edit</button>
+                      <button type="button" onclick="AlgoriseMobileApp.deleteMaster('${activeMasterSpec.key}','${esc(m.id)}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">Del</button>
+                    </div>
+                  </div>
+                `).join('') || '<div class="text-center text-slate-400 py-3">No items added yet.</div>'}
               </div>
             </div>
           ` : ''}
@@ -927,13 +1043,44 @@
         document.getElementById('mobManType').value = d.type || 'CHECK_IN';
       }
       document.getElementById('mobEmpSearch').oninput = e => refreshEmpDropdown(e.target.value);
+      const clrBtn = document.getElementById('mobEmpSearchClear');
+      if (clrBtn) clrBtn.onclick = () => { const inp = document.getElementById('mobEmpSearch'); if (inp) { inp.value = ''; refreshEmpDropdown(''); inp.focus(); } };
       document.getElementById('mobManEmpSel').onchange = e => syncFormFieldsToEmployee(e.target.value);
       document.getElementById('mobManWorkType').onchange = e => populateWorkSelect(e.target.value, '');
       document.getElementById('mobManualPunchForm').onsubmit = submitManualPunchForm;
     } else if (state.activeTab === 'punches') {
       document.getElementById('mobFilterDate').onchange = e => { state.listDate = e.target.value; renderAppView(); };
       document.getElementById('mobFilterShift').onchange = e => { state.listShift = e.target.value; renderAppView(); };
-      document.getElementById('mobFilterSearch').oninput = e => { state.listSearch = e.target.value.trim().toLowerCase(); renderAppView(); };
+      document.getElementById('mobFilterSearch').oninput = e => {
+        state.listSearch = e.target.value.trim().toLowerCase();
+        const wrap = document.getElementById('mobPunchedListWrap');
+        const badge = document.getElementById('mobPunchedCountBadge');
+        const list = getFilteredPunches(rosterMap);
+        if (wrap) wrap.innerHTML = punchedListCardsHtml(list, rosterMap);
+        if (badge) badge.textContent = `${list.length} Punched`;
+      };
+    } else if (state.activeTab === 'masters') {
+      const mForm = document.getElementById('mobMastersForm');
+      if (mForm) {
+        mForm.onsubmit = e => {
+          e.preventDefault();
+          const nameVal = (document.getElementById('mobMasterName') && document.getElementById('mobMasterName').value || '').trim();
+          const wtVal = document.getElementById('mobMasterWorkType') && document.getElementById('mobMasterWorkType').value;
+          const deptVal = document.getElementById('mobMasterDept') && document.getElementById('mobMasterDept').value;
+          const extraVal = (document.getElementById('mobMasterExtra') && document.getElementById('mobMasterExtra').value || '').trim();
+          const payload = { id: state.editingMasterId || undefined, name: nameVal };
+          if (state.masterKind === 'company') payload.owner = extraVal || 'Anil Thakker';
+          else if (state.masterKind === 'branch') payload.location = extraVal || 'Tantithaiya, Surat';
+          else if (state.masterKind === 'department') payload.head = extraVal || 'Section Incharge';
+          else if (state.masterKind === 'machine') { payload.workType = wtVal || 'Machine'; payload.dept = deptVal || 'FOLDING'; }
+          else if (state.masterKind === 'designation') payload.dept = extraVal || 'ALL';
+          const res = AlgoriseAttendance.upsertMasterItem(state.masterKind, payload);
+          if (res && res.error) { showToast(res.message, 'danger'); return; }
+          state.editingMasterId = null;
+          showToast(`Saved ${res.name} (auto-syncing)!`, 'success');
+          renderAppView();
+        };
+      }
     } else if (state.activeTab === 'onboard') {
       const pIn = document.getElementById('mobOnboardPhotoIn');
       if (pIn) {
@@ -1080,8 +1227,18 @@
   });
 
   window.AlgoriseMobileApp = {
-    switchTab: t => { state.activeTab = t; renderAppView(); },
+    switchTab: t => { state.activeTab = t; state.editingMasterId = null; renderAppView(); },
     setListDate: d => { state.listDate = d; renderAppView(); },
+    setMasterKind: k => { state.masterKind = k; state.editingMasterId = null; renderAppView(); },
+    editMaster: (k, id) => { state.masterKind = k; state.editingMasterId = id; renderAppView(); },
+    cancelMasterEdit: () => { state.editingMasterId = null; renderAppView(); },
+    deleteMaster: (k, id) => {
+      if (!confirm('Delete this master entry across all devices?')) return;
+      AlgoriseAttendance.deleteMasterItem(k, id);
+      if (state.editingMasterId === id) state.editingMasterId = null;
+      showToast('Master entry deleted.', 'info');
+      renderAppView();
+    },
     fillCredential,
     logout,
     startEditPunch,

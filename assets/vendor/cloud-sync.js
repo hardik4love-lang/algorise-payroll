@@ -14,13 +14,21 @@
   const VER_KEY = 'algorise_cloud_sync_ver_v1';
   const DIRTY_KEY = 'algorise_cloud_sync_dirty_v1';
   const DELETED_PUNCHES_KEY = 'algorise_deleted_punches_v1';
+  const DELETED_MASTERS_KEY = 'algorise_deleted_masters_v1';
+  const MASTER_ARRAY_KEYS = new Set(['companies', 'branches', 'departments', 'machines', 'designations']);
 
   const KEY_MAP = {
     roster: { storageKey: 'algorise_employee_roster_v1', type: 'array', idField: 'code' },
     punches: { storageKey: 'algorise_punches', type: 'array', idField: 'id' },
     deletedPunchIds: { storageKey: DELETED_PUNCHES_KEY, type: 'tombstones' },
+    deletedMasterIds: { storageKey: DELETED_MASTERS_KEY, type: 'tombstones' },
     dailyMuster: { storageKey: 'algorise_daily_muster_v1', type: 'muster' },
     shifts: { storageKey: 'algorise_office_shifts_v1', type: 'array', idField: 'id' },
+    companies: { storageKey: 'algorise_companies_v1', type: 'array', idField: 'id' },
+    branches: { storageKey: 'algorise_branches_v1', type: 'array', idField: 'id' },
+    departments: { storageKey: 'algorise_departments_v1', type: 'array', idField: 'id' },
+    machines: { storageKey: 'algorise_machines_v1', type: 'array', idField: 'id' },
+    designations: { storageKey: 'algorise_designations_v1', type: 'array', idField: 'id' },
     userAccounts: { storageKey: 'algorise_user_accounts_v1', type: 'array', idField: 'id' },
     attendanceSettings: { storageKey: 'algorise_attendance_settings_v1', type: 'object' },
     canteenLogs: { storageKey: 'algorise_canteen_logs_v1', type: 'array', idField: 'id' },
@@ -179,8 +187,17 @@
       safeWriteJson(DELETED_PUNCHES_KEY, mergedTombs);
     }
 
+    const mergedMasterTombs = mergeTombstones(
+      safeReadJson(DELETED_MASTERS_KEY, []),
+      remoteState.deletedMasterIds || []
+    );
+    const masterTombSet = new Map(mergedMasterTombs.map(x => [x.id, Number(x.deletedAt || 0)]));
+    if (mergedMasterTombs.length) {
+      safeWriteJson(DELETED_MASTERS_KEY, mergedMasterTombs);
+    }
+
     for (const [field, spec] of Object.entries(KEY_MAP)) {
-      if (field === 'deletedPunchIds') continue;
+      if (field === 'deletedPunchIds' || field === 'deletedMasterIds') continue;
       if (!(field in remoteState) || remoteState[field] == null) continue;
 
       if (spec.type === 'array') {
@@ -189,6 +206,8 @@
         if (field === 'punches' && tombSet.size) {
           merged = merged.filter(p => !tombSet.has(p.id) || recTs(p) > (tombSet.get(p.id) || 0));
           merged.sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+        } else if (MASTER_ARRAY_KEYS.has(field) && masterTombSet.size) {
+          merged = merged.filter(m => !masterTombSet.has(m.id) || recTs(m) > (masterTombSet.get(m.id) || 0));
         }
         safeWriteJson(spec.storageKey, merged);
       } else if (spec.type === 'muster') {
@@ -369,6 +388,7 @@
       'algorise:punch',
       'algorise:muster',
       'algorise:accounts',
+      'algorise:masters',
       'algorise:payroll',
       'algorise:stock',
       'algorise:canteen',

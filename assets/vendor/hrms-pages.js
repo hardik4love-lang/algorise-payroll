@@ -85,8 +85,28 @@ const AlgorisePages = (function() {
       list.map(s => `<option value="${esc(s)}" ${selectedVal === s ? 'selected' : ''}>${esc(s)}</option>`).join('');
   }
 
+  function rerenderPreservingFocus(renderFn) {
+    const active = document.activeElement;
+    const id = active && active.id ? active.id : '';
+    const start = (active && typeof active.selectionStart === 'number') ? active.selectionStart : null;
+    const end = (active && typeof active.selectionEnd === 'number') ? active.selectionEnd : null;
+    renderFn();
+    if (id) {
+      const next = document.getElementById(id);
+      if (next) {
+        try {
+          next.focus();
+          if (start !== null && typeof next.setSelectionRange === 'function') {
+            next.setSelectionRange(start, end === null ? start : end);
+          }
+        } catch (e) {}
+      }
+    }
+  }
+
   function deptOptionsHtml(includeAll) {
-    const depts = ['RO PLANT', 'MAINTENANCE', 'SPOTTING', 'FOLDING', 'GREY LOADING', 'DYEING DEPT (RBC)', 'LABOUR', 'DRUM', 'JET', 'WASHING', 'BOILER & UTILITY', 'ADMINISTRATION'];
+    const depts = (window.AlgoriseAttendance && AlgoriseAttendance.getWorkOptions && AlgoriseAttendance.getWorkOptions().departments)
+      || ['RO PLANT', 'MAINTENANCE', 'SPOTTING', 'FOLDING', 'GREY LOADING', 'DYEING DEPT (RBC)', 'LABOUR', 'DRUM', 'JET', 'WASHING', 'BOILER & UTILITY', 'ADMINISTRATION'];
     return (includeAll ? '<option value="ALL">All Departments (10+ Units)</option>' : '') +
       depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
   }
@@ -905,7 +925,7 @@ const AlgorisePages = (function() {
       root.querySelector('#attDeptSel').value = deptFilter;
       root.querySelector('#attDateIn').onchange = e => { selectedDate = e.target.value; render(); };
       root.querySelector('#attDeptSel').onchange = e => { deptFilter = e.target.value; render(); };
-      root.querySelector('#attSearchIn').oninput = e => { searchQ = e.target.value.trim().toLowerCase(); render(); };
+      root.querySelector('#attSearchIn').oninput = e => { searchQ = e.target.value.trim().toLowerCase(); rerenderPreservingFocus(render); };
       const attAddState = {};
       root.querySelector('#btnOpenAttAddEmp').onclick = () => {
         Object.keys(attAddState).forEach(k => delete attAddState[k]);
@@ -1303,7 +1323,7 @@ const AlgorisePages = (function() {
       root.querySelector('#btnLogAllDates').onclick = () => { dateFilter = ''; render(); };
       root.querySelector('#logShiftSel').onchange = e => { shiftFilter = e.target.value; render(); };
       root.querySelector('#logMethodSel').onchange = e => { methodFilter = e.target.value; render(); };
-      root.querySelector('#logSearchIn').oninput = e => { searchQ = e.target.value.trim().toLowerCase(); render(); };
+      root.querySelector('#logSearchIn').oninput = e => { searchQ = e.target.value.trim().toLowerCase(); rerenderPreservingFocus(render); };
       root.querySelector('#btnAddManualLog').onclick = () => {
         syncEmployeePickerSelection(root.querySelector('#manEmpSel'));
         openModal('manualLogModal');
@@ -2951,7 +2971,7 @@ const AlgorisePages = (function() {
 
       root.querySelector('#empDirDept').value = deptFilter;
       root.querySelector('#empDirDept').onchange = e => { deptFilter = e.target.value; render(); };
-      root.querySelector('#empDirSearch').oninput = e => { searchQ = e.target.value.trim().toLowerCase(); render(); };
+      root.querySelector('#empDirSearch').oninput = e => { searchQ = e.target.value.trim().toLowerCase(); rerenderPreservingFocus(render); };
 
       function openOnboardModal(existingEmp) {
         uploadState = { existingCode: existingEmp ? existingEmp.code : '' };
@@ -3786,7 +3806,7 @@ const AlgorisePages = (function() {
         attDept.onchange = e => { deptFilter = e.target.value; render(); };
       }
       const attSearch = root.querySelector('#supAttSearch');
-      if (attSearch) attSearch.oninput = e => { searchQ = e.target.value.trim().toLowerCase(); render(); };
+      if (attSearch) attSearch.oninput = e => { searchQ = e.target.value.trim().toLowerCase(); rerenderPreservingFocus(render); };
       bindPunchListActions(root, render);
 
       root.querySelectorAll('.sup-att-btn').forEach(b => {
@@ -3977,7 +3997,7 @@ const AlgorisePages = (function() {
 
       root.querySelector('#roleTierFilterSel').value = roleFilter;
       root.querySelector('#roleTierFilterSel').onchange = e => { roleFilter = e.target.value; render(); };
-      root.querySelector('#roleSearchIn').oninput = e => { searchQ = e.target.value.trim().toLowerCase(); render(); };
+      root.querySelector('#roleSearchIn').oninput = e => { searchQ = e.target.value.trim().toLowerCase(); rerenderPreservingFocus(render); };
 
       const createBtn = root.querySelector('#btnOpenCreateRoleAcc');
       if (createBtn) {
@@ -4062,6 +4082,197 @@ const AlgorisePages = (function() {
     render();
   }
 
+  function mountMastersManagerPage(root, initialTab) {
+    let activeTab = initialTab || 'company';
+    let searchQ = '';
+    const MASTER_TABS = [
+      { key: 'company', label: 'Companies', singular: 'Company', extra1Label: 'Owner / Head', extra1Key: 'owner', extra2Label: 'Phone', extra2Key: 'phone', extra3Label: 'Email', extra3Key: 'email' },
+      { key: 'branch', label: 'Branches / Units', singular: 'Branch', extra1Label: 'Company', extra1Key: 'company', extra2Label: 'Location / Address', extra2Key: 'location', extra3Label: 'Phone', extra3Key: 'phone' },
+      { key: 'department', label: 'Departments', singular: 'Department', extra1Label: 'Branch', extra1Key: 'branch', extra2Label: 'Department Head', extra2Key: 'head' },
+      { key: 'machine', label: 'Machines & Clerical', singular: 'Machine / Work', extra1Label: 'Work Type', extra1Key: 'workType', extra2Label: 'Department', extra2Key: 'dept', extra3Label: 'Rate / Day (INR)', extra3Key: 'ratePerDay' },
+      { key: 'designation', label: 'Designations / Posts', singular: 'Designation', extra1Label: 'Department Scope', extra1Key: 'dept' }
+    ];
+
+    function render() {
+      const spec = MASTER_TABS.find(t => t.key === activeTab) || MASTER_TABS[0];
+      const allItems = AlgoriseAttendance.getMasterList(spec.key);
+      const filtered = allItems.filter(x => !searchQ || JSON.stringify(x).toLowerCase().includes(searchQ));
+      const companies = AlgoriseAttendance.getCompanies ? AlgoriseAttendance.getCompanies().map(c => c.name) : ['Process House HRMS'];
+      const branches = AlgoriseAttendance.getBranches ? AlgoriseAttendance.getBranches().map(b => b.name) : ['JMFU2 (Tantithaiya)'];
+      const depts = AlgoriseAttendance.getDepartments ? AlgoriseAttendance.getDepartments().map(d => d.name) : ['FOLDING'];
+
+      root.innerHTML = `
+        ${breadcrumbHtml(`${spec.label} Master (Add / Edit / Delete • Auto-Synced)`)}
+        <ul class="nav nav-pills mb-3 gap-2">
+          ${MASTER_TABS.map(t => `
+            <li class="nav-item">
+              <button type="button" class="btn btn-sm ${t.key === activeTab ? 'btn-primary fw-bold' : 'btn-outline-secondary'}" data-master-tab="${t.key}">
+                ${esc(t.label)} (${AlgoriseAttendance.getMasterList(t.key).length})
+              </button>
+            </li>
+          `).join('')}
+        </ul>
+        <div class="card border-0 shadow-sm mb-3" style="border-radius:12px;">
+          <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2 py-2.5">
+            <div class="input-group input-group-sm" style="max-width:340px;">
+              <span class="input-group-text bg-light">Search</span>
+              <input id="masterSearchIn" class="form-control" value="${esc(searchQ)}" placeholder="Search ${esc(spec.label.toLowerCase())}...">
+            </div>
+            <button type="button" id="btnMasterAdd" class="btn btn-sm btn-primary fw-bold">+ Add ${esc(spec.singular)}</button>
+          </div>
+        </div>
+        <div class="card border-0 shadow-sm" style="border-radius:12px;">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" style="font-size:13px;">
+              <thead class="table-light">
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>${esc(spec.extra1Label)}</th>
+                  ${spec.extra2Label ? `<th>${esc(spec.extra2Label)}</th>` : ''}
+                  ${spec.extra3Label ? `<th>${esc(spec.extra3Label)}</th>` : ''}
+                  <th>Status</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.map(item => `
+                  <tr data-master-id="${esc(item.id)}">
+                    <td class="font-monospace small text-muted">${esc(item.id)}</td>
+                    <td class="fw-bold">${esc(item.name)}</td>
+                    <td>${esc(item[spec.extra1Key] || '-')}</td>
+                    ${spec.extra2Label ? `<td>${esc(item[spec.extra2Key] || '-')}</td>` : ''}
+                    ${spec.extra3Label ? `<td>${esc(item[spec.extra3Key] || '-')}</td>` : ''}
+                    <td><span class="badge ${item.status === 'Inactive' ? 'bg-secondary' : 'bg-success'}">${esc(item.status || 'Active')}</span></td>
+                    <td class="text-end text-nowrap">
+                      <button type="button" class="btn btn-xs btn-outline-primary master-edit-btn me-1">Edit</button>
+                      <button type="button" class="btn btn-xs btn-outline-danger master-del-btn">Delete</button>
+                    </td>
+                  </tr>
+                `).join('') || `<tr><td colspan="7" class="text-center text-muted py-4">No entries found. Click + Add ${esc(spec.singular)}.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal fade" id="masterCrudModal" tabindex="-1">
+          <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="masterModalTitle">Add ${esc(spec.singular)}</h5>
+              <button type="button" class="btn-close" onclick="AlgorisePages.closeModal('masterCrudModal')"></button>
+            </div>
+            <div class="modal-body">
+              <input type="hidden" id="mIdIn">
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">${esc(spec.singular)} Name *</label>
+                <input id="mNameIn" class="form-control form-control-sm" placeholder="Enter ${esc(spec.singular.toLowerCase())} name">
+              </div>
+              <div class="mb-2">
+                <label class="form-label small fw-semibold">${esc(spec.extra1Label)}</label>
+                ${spec.key === 'machine'
+                  ? `<select id="mExtra1In" class="form-select form-select-sm"><option value="Machine">Machine</option><option value="Clerical Work">Clerical Work</option></select>`
+                  : spec.key === 'branch'
+                    ? `<select id="mExtra1In" class="form-select form-select-sm">${companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>`
+                    : spec.key === 'department'
+                      ? `<select id="mExtra1In" class="form-select form-select-sm">${branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('')}</select>`
+                      : `<input id="mExtra1In" class="form-control form-control-sm" placeholder="${esc(spec.extra1Label)}">`
+                }
+              </div>
+              ${spec.extra2Label ? `
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold">${esc(spec.extra2Label)}</label>
+                  ${spec.key === 'machine'
+                    ? `<select id="mExtra2In" class="form-select form-select-sm">${depts.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('')}</select>`
+                    : `<input id="mExtra2In" class="form-control form-control-sm" placeholder="${esc(spec.extra2Label)}">`
+                  }
+                </div>` : ''}
+              ${spec.extra3Label ? `
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold">${esc(spec.extra3Label)}</label>
+                  <input id="mExtra3In" class="form-control form-control-sm" placeholder="${esc(spec.extra3Label)}">
+                </div>` : ''}
+              <div class="mb-1">
+                <label class="form-label small fw-semibold">Status</label>
+                <select id="mStatusIn" class="form-select form-select-sm">
+                  <option value="Active">Active (Shown in Manual Punch &amp; Forms)</option>
+                  <option value="Inactive">Inactive (Hidden)</option>
+                </select>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-sm btn-secondary" onclick="AlgorisePages.closeModal('masterCrudModal')">Cancel</button>
+              <button type="button" id="btnSaveMasterItem" class="btn btn-sm btn-primary fw-bold">Save &amp; Sync</button>
+            </div>
+          </div></div>
+        </div>`;
+
+      window._algPageRerender = render;
+      root.querySelectorAll('[data-master-tab]').forEach(btn => {
+        btn.onclick = () => { activeTab = btn.dataset.masterTab; searchQ = ''; render(); };
+      });
+      root.querySelector('#masterSearchIn').oninput = e => { searchQ = e.target.value.trim().toLowerCase(); rerenderPreservingFocus(render); };
+      root.querySelector('#btnMasterAdd').onclick = () => {
+        root.querySelector('#masterModalTitle').textContent = `+ Add ${spec.singular}`;
+        root.querySelector('#mIdIn').value = '';
+        root.querySelector('#mNameIn').value = '';
+        const e1 = root.querySelector('#mExtra1In');
+        if (e1 && e1.tagName === 'INPUT') e1.value = '';
+        const e2 = root.querySelector('#mExtra2In');
+        if (e2 && e2.tagName === 'INPUT') e2.value = '';
+        const e3 = root.querySelector('#mExtra3In');
+        if (e3) e3.value = '';
+        root.querySelector('#mStatusIn').value = 'Active';
+        openModal('masterCrudModal');
+      };
+      root.querySelectorAll('.master-edit-btn').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.closest('tr').dataset.masterId;
+          const item = allItems.find(x => x.id === id);
+          if (!item) return;
+          root.querySelector('#masterModalTitle').textContent = `Edit ${spec.singular}: ${item.name}`;
+          root.querySelector('#mIdIn').value = item.id;
+          root.querySelector('#mNameIn').value = item.name || '';
+          const e1 = root.querySelector('#mExtra1In');
+          if (e1) e1.value = item[spec.extra1Key] || '';
+          const e2 = root.querySelector('#mExtra2In');
+          if (e2 && spec.extra2Key) e2.value = item[spec.extra2Key] || '';
+          const e3 = root.querySelector('#mExtra3In');
+          if (e3 && spec.extra3Key) e3.value = item[spec.extra3Key] || '';
+          root.querySelector('#mStatusIn').value = item.status || 'Active';
+          openModal('masterCrudModal');
+        };
+      });
+      root.querySelectorAll('.master-del-btn').forEach(btn => {
+        btn.onclick = () => {
+          const id = btn.closest('tr').dataset.masterId;
+          const item = allItems.find(x => x.id === id);
+          if (!confirm(`Delete "${item ? item.name : id}" across all devices?`)) return;
+          AlgoriseAttendance.deleteMasterItem(spec.key, id);
+          toast(`Deleted "${item ? item.name : id}" — syncing across devices.`, 'info');
+          render();
+        };
+      });
+      root.querySelector('#btnSaveMasterItem').onclick = () => {
+        const payload = {
+          id: root.querySelector('#mIdIn').value || undefined,
+          name: root.querySelector('#mNameIn').value,
+          status: root.querySelector('#mStatusIn').value || 'Active'
+        };
+        const e1 = root.querySelector('#mExtra1In');
+        if (e1) payload[spec.extra1Key] = e1.value;
+        const e2 = root.querySelector('#mExtra2In');
+        if (e2 && spec.extra2Key) payload[spec.extra2Key] = e2.value;
+        const e3 = root.querySelector('#mExtra3In');
+        if (e3 && spec.extra3Key) payload[spec.extra3Key] = e3.value;
+        const res = AlgoriseAttendance.upsertMasterItem(spec.key, payload);
+        if (res && res.error) { toast(res.message, 'danger'); return; }
+        closeModal('masterCrudModal');
+        toast(`Saved ${res.name} (auto-syncing to all devices)!`, 'success');
+        render();
+      };
+    }
+    render();
+  }
+
   function autoMount() {
     bindGlobalEmployeePickerEvents();
     if (window.AlgoriseRBAC && typeof window.AlgoriseRBAC.canAccessCurrentPage === 'function' && !window.AlgoriseRBAC.canAccessCurrentPage()) {
@@ -4100,7 +4311,14 @@ const AlgorisePages = (function() {
       'supervisor.html': mountSupervisorPhoneView,
       'users.html': mountTeamRolesPage,
       'user-management.html': mountTeamRolesPage,
-      'roles.html': mountTeamRolesPage
+      'roles.html': mountTeamRolesPage,
+      'companies.html': r => mountMastersManagerPage(r, 'company'),
+      'company.html': r => mountMastersManagerPage(r, 'company'),
+      'company-management.html': r => mountMastersManagerPage(r, 'company'),
+      'branches.html': r => mountMastersManagerPage(r, 'branch'),
+      'departments.html': r => mountMastersManagerPage(r, 'department'),
+      'machines.html': r => mountMastersManagerPage(r, 'machine'),
+      'posts.html': r => mountMastersManagerPage(r, 'designation')
     };
     const fn = map[page];
     if (fn) {
